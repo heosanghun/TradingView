@@ -26,7 +26,9 @@
 | `start_tradingview.bat` | 자체 트레이딩뷰(차트+자동매매) 실행, <http://127.0.0.1:8790/> |
 | `signal.bat` | 현재 추세와 최근 표시 확인(차트와 대조용) |
 | `backtest.bat` | 2018년부터의 과거 성과 |
-| `start_share.bat` | 보기 전용 화면을 외부 주소로 공개 |
+| `start_share.bat` | 보기 전용 화면을 외부 주소로 공개(창을 닫으면 끊김) |
+| `start_background.bat` | 봇과 외부 연결을 창 없이 계속 실행(Windows 작업 스케줄러). 다른 앱을 닫아도 유지됨 |
+| `stop_background.bat` | 위 두 가지를 끔 |
 | `start_bot.bat` | 화면 없이 봇만 실행(`config.json`의 `mode`를 따름). 모의매매는 위 프로그램과 동시에 켤 수 없음 |
 
 첫 실행 때는 이미 지나간 표시로 매수하지 않고 다음 표시부터 따릅니다.
@@ -59,7 +61,8 @@
 `start_share.bat`을 실행하면 Cloudflare 임시 터널로 8791을 외부에 열고 주소를 보여 줍니다. 주소를 아는 사람은 누구나 볼 수 있고, 다시 켜면 주소가 바뀝니다.
 처음에는 [cloudflared 공식 배포본](https://github.com/cloudflare/cloudflared/releases)을 받아 `tools/cloudflared.exe`로 넣어야 합니다. 고정 주소는 Cloudflare 계정과 도메인이 있어야 합니다.
 직접 터널을 만들 때도 **8791에만** 연결하세요. 8790을 연결하면 주소를 아는 누구나 매매를 조작할 수 있습니다.
-봇은 이 PC에서 돌기 때문에 PC나 봇이 꺼지면 외부 화면도 열리지 않습니다.
+현재 외부 주소는 매매 화면의 자동매매 패널에도 나옵니다.
+봇은 이 PC에서 돌기 때문에 PC가 꺼지거나 절전에 들어가면 멈춥니다. PC를 다시 켰을 때는 `start_background.bat`을 다시 실행하세요.
 
 ## 구조
 
@@ -87,5 +90,5 @@
 ## 테스트
 
 ```powershell
-C:\Project\duckenv\Scripts\python.exe -X utf8 -m unittest tests.test_indicators tests.test_bot tests.test_server tests.test_5m
+C:\Project\duckenv\Scripts\python.exe -X utf8 -m unittest tests.test_indicators tests.test_bot tests.test_server tests.test_5m tests.test_share
 ```

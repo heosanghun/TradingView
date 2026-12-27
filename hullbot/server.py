@@ -78,6 +78,7 @@ class Engine:
             "trades": [{"time": r[0], "side": r[1], "qty": float(r[2]), "price": float(r[3]), "usdt": float(r[4]),
                         "pnl": float(r[5]), "why": r[7]} for r in trades],
             "decisions": self._decisions(),
+            "public_url": "".join(tail(self.folder / "state" / "public_url.txt", 1)).strip(),
         }
 
     def _decisions(self):
@@ -188,7 +189,7 @@ def viewer(engine):
             path = self.path.split("?")[0]
             if path == "/api/state":
                 s = engine.snapshot()
-                return self.reply(200, {**s, "readonly": True, "error": "시세 연결 재시도 중" if s["error"] else ""})
+                return self.reply(200, {**s, "readonly": True, "public_url": "", "error": "시세 연결 재시도 중" if s["error"] else ""})
             if path not in PUBLIC_FILES:
                 return self.reply(404, {"error": "없는 주소입니다"})
             self.send_file(path)

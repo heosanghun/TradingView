@@ -304,6 +304,7 @@ body[data-theme="dark"] .tb-btn.pill.primary { background: #2962ff; color: #fff;
 .bot-equity small { font-size: 12px; color: var(--text-2); font-weight: 600; }
 .bot-body h4 { margin: 20px 0 6px; font-size: 13px; }
 .bot-body p { margin: 10px 0 0; line-height: 1.5; }
+#bot-share a { color: var(--accent); word-break: break-all; }
 .bot-kv { display: grid; grid-template-columns: 1fr auto; row-gap: 8px; margin: 14px 0 0; }
 .bot-kv dt { color: var(--text-2); } .bot-kv dd { margin: 0; text-align: right; font-weight: 600; }
 .bot-form { display: grid; grid-template-columns: 1fr 128px; gap: 8px; align-items: center; }
