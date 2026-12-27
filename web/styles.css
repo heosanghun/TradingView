@@ -292,7 +292,6 @@ body[data-theme="dark"] .tb-btn.pill.primary { background: #2962ff; color: #fff;
 /* ---- responsive ---- */
 @media (max-width: 1100px) { :root { --right-w: 260px; } }
 @media (max-width: 900px) {
-  .right-panel { display: none; }
   .top-toolbar .tb-btn span { display: none; }
   .top-toolbar .symbol-btn span { display: inline; }
 }
@@ -325,3 +324,21 @@ body[data-theme="dark"] .tb-btn.pill.primary { background: #2962ff; color: #fff;
 /* 외부 공개용 보기 전용 화면: 조작 요소를 감춘다(서버도 조작 요청을 받지 않는다) */
 .readonly #panel-bot .switch, .readonly .bot-actions, .readonly #bot-settings { display: none; }
 .readonly #bot-settings-head::after { content: ' (보기 전용)'; color: var(--text-2); font-weight: 400; }
+
+/* 휴대폰: 차트 아래에 자동매매 패널을 이어서 보여 준다 */
+@media (max-width: 700px) {
+  html, body, .app { height: auto; min-height: 100%; }
+  .main { flex-direction: column; }
+  .left-toolbar, .right-rail, .quote-row, .main-legend .ohlc, #btn-compare, #btn-replay, #btn-undo, #btn-redo, #btn-templates, #btn-layout, #btn-quick, #btn-fullscreen, #btn-snapshot, #btn-trade, .market-status, .top-toolbar .sep { display: none !important; }
+  .chart-region { height: 62vh; height: 62svh; flex: none; }
+  .right-panel, .right-panel.collapsed { display: flex; width: 100%; border-left: 0; border-top: 1px solid var(--border); }
+  .right-panel .panel:not(#panel-bot) { display: none; }
+  .right-panel #panel-bot { display: block; }
+  .bot-body { overflow: visible; }
+  .bottom-toolbar { overflow-x: auto; }
+  .legend-btn { white-space: nowrap; }
+  .data-status { top: 34px; right: auto; left: 10px; }
+  .legend { right: 70px; }
+  #legend-symbol { overflow: hidden; text-overflow: ellipsis; }
+  .legend-row:has(.legend-toggle) { margin-top: 28px; }
+}
