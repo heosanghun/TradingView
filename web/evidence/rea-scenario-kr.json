@@ -1,0 +1,7 @@
+{
+  "browser": { "mode": "launch", "executable_path": "C:/Program Files/Google/Chrome/Application/chrome.exe" },
+  "start_url": { "url": "https://kr.tradingview.com/chart/?symbol=BYBIT%3ABTCUSDT&interval=60" },
+  "environment": { "viewport": { "width": 1600, "height": 900, "device_scale_factor": 1 }, "service_workers": "allow", "locale": "ko-KR" },
+  "actions": [ { "step_id": "settle", "action": "wait_for_timeout", "duration_ms": 10000 } ],
+  "capture": { "at_end": ["accessibility", "screenshot", "url"], "events": ["websockets", "console"] }
+}

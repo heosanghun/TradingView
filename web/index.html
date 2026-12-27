@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>REA TradingView</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='5' fill='%232962ff'/%3E%3Cpath d='M6 15l4-5 3 3 5-7' stroke='%23fff' stroke-width='2.2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="styles.css" />
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+</head>
+<body data-theme="dark">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 8v8M8 12h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-candles" viewBox="0 0 24 24"><path d="M8 3v3M8 15v6M16 3v5M16 17v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><rect x="5.5" y="6" width="5" height="9" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="13.5" y="8" width="5" height="9" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-indicators" viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 5-8 4 5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 21h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-template" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="14" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="3" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1112 0v5l2 2H4l2-2zM10 20a2 2 0 004 0" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-replay" viewBox="0 0 24 24"><path d="M11 6L4 12l7 6V6zM20 6l-7 6 7 6V6z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 24 24"><path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h3" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-layout" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M8 7l4-4 4 4M5 13v7h14v-7" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-cursor" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-trend" viewBox="0 0 24 24"><path d="M5 19L19 5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="5" cy="19" r="2" fill="currentColor"/><circle cx="19" cy="5" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-hline" viewBox="0 0 24 24"><path d="M3 12h18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-vline" viewBox="0 0 24 24"><path d="M12 3v18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="12" r="2" fill="currentColor"/></symbol>
+    <symbol id="i-rect" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-fib" viewBox="0 0 24 24"><path d="M3 5h18M3 9h18M3 12h18M3 15h18M3 19h18" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+    <symbol id="i-measure" viewBox="0 0 24 24"><path d="M3 17L17 3l4 4L7 21z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/><path d="M8 12l2 2M11 9l2 2M14 6l2 2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M15 15l5 5M8 10.5h5M10.5 8v5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M6 4v8a6 6 0 0012 0V4M6 4h4v8a2 2 0 004 0V4h4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M8 10V7a4 4 0 018 0v3" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z" stroke="currentColor" stroke-width="1.6" fill="none"/><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M3 3l18 18M10 6.3A10 10 0 0112 6c6 0 10 6 10 6a16 16 0 01-3.2 3.5M6.6 6.6C3.7 8.5 2 12 2 12s4 6 10 6c1.4 0 2.6-.3 3.7-.7" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-watchlist" viewBox="0 0 24 24"><path d="M5 5h14M5 12h14M5 19h9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-tree" viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="4" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="13" y="10" width="8" height="4" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/><rect x="13" y="17" width="8" height="4" rx="1" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M6 8v11h7M6 12h7" stroke="currentColor" stroke-width="1.6" fill="none"/></symbol>
+    <symbol id="i-screener" viewBox="0 0 24 24"><path d="M4 5h16l-6 8v6l-4-2v-4z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-pine" viewBox="0 0 24 24"><path d="M8 7l-4 5 4 5M16 7l4 5-4 5M13 5l-2 14" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M3 10h18M8 3v4M16 3v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M9.5 9.5a2.5 2.5 0 015 0c0 1.5-2.5 2-2.5 3.5M12 17h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" fill="none"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="18" cy="12" r="1.6" fill="currentColor"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></symbol>
+    <symbol id="i-step" viewBox="0 0 24 24"><path d="M6 5l9 7-9 7zM17 5h2v14h-2z" fill="currentColor"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M6 21V4h12l-3 4 3 4H6" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+    <symbol id="i-goto" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M3 10h18M10 14l2 2 4-4" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M10 7l5 5-5 5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 6h10M4 10h7M4 14h12M4 18h8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><path d="M18 4v16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="2 3"/></symbol>
+    <symbol id="i-bot" viewBox="0 0 24 24"><path d="M4 16l5-6 4 4 7-9M15 5h5v5" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 20h16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" stroke="currentColor" stroke-width="1.6" fill="none"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 15A8 8 0 019 4a8 8 0 1011 11z" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <!-- ===== Top toolbar (REA evidence: toolbar #1) ===== -->
+  <header class="toolbar top-toolbar" role="toolbar" aria-label="Chart toolbar">
+    <button class="tb-btn icon-only" id="btn-menu" title="메뉴"><svg><use href="#i-menu"/></svg></button>
+    <button class="tb-btn symbol-btn" id="btn-symbol" title="심볼 찾기"><svg><use href="#i-search"/></svg><span id="symbol-btn-label">BTCUSDT</span></button>
+    <button class="tb-btn icon-only" id="btn-compare" title="심볼 비교"><svg><use href="#i-compare"/></svg></button>
+    <span class="sep"></span>
+    <span class="quick-intervals" id="quick-intervals"></span>
+    <div class="dropdown" id="dd-interval">
+      <button class="tb-btn" id="btn-interval" title="인터벌 바꾸기"><span id="interval-label">D</span><svg class="chev"><use href="#i-chevron"/></svg></button>
+      <div class="menu" id="menu-interval"></div>
+    </div>
+    <span class="sep"></span>
+    <div class="dropdown" id="dd-charttype">
+      <button class="tb-btn icon-only" id="btn-charttype" title="차트 유형"><svg><use href="#i-candles"/></svg></button>
+      <div class="menu" id="menu-charttype"></div>
+    </div>
+    <span class="sep"></span>
+    <button class="tb-btn" id="btn-indicators" title="인디케이터, 메트릭 및 스트래티지"><svg><use href="#i-indicators"/></svg><span>지표</span></button>
+    <div class="dropdown">
+      <button class="tb-btn icon-only" id="btn-templates" title="지표 템플릿"><svg><use href="#i-template"/></svg></button>
+      <div class="menu" id="menu-templates"></div>
+    </div>
+    <span class="sep"></span>
+    <button class="tb-btn" id="btn-alert" title="얼러트 만들기"><svg><use href="#i-alert"/></svg><span>얼러트</span></button>
+    <button class="tb-btn" id="btn-replay" title="바 리플레이"><svg><use href="#i-replay"/></svg><span>리플레이</span></button>
+    <span class="sep"></span>
+    <button class="tb-btn icon-only" id="btn-undo" title="되돌리기" disabled><svg><use href="#i-undo"/></svg></button>
+    <button class="tb-btn icon-only" id="btn-redo" title="다시하기" disabled><svg><use href="#i-redo"/></svg></button>
+    <span class="grow"></span>
+    <button class="tb-btn icon-only" id="btn-layout" title="레이아웃 셋업"><svg><use href="#i-layout"/></svg></button>
+    <button class="tb-btn" id="btn-save" title="레이아웃 저장"><svg><use href="#i-save"/></svg><span>저장</span></button>
+    <span class="sep"></span>
+    <button class="tb-btn icon-only" id="btn-quick" title="빠른 찾기"><svg><use href="#i-search"/></svg></button>
+    <button class="tb-btn icon-only" id="btn-settings" title="설정"><svg><use href="#i-settings"/></svg></button>
+    <button class="tb-btn icon-only" id="btn-fullscreen" title="전체 화면"><svg><use href="#i-fullscreen"/></svg></button>
+    <button class="tb-btn icon-only" id="btn-snapshot" title="스냅샷 찍기"><svg><use href="#i-camera"/></svg></button>
+    <button class="tb-btn icon-only" id="btn-share" title="차트 링크 복사"><svg><use href="#i-share"/></svg></button>
+    <button class="tb-btn pill" id="btn-trade" title="자동매매 패널 열기">자동매매</button>
+  </header>
+
+  <div class="main">
+    <!-- ===== Left drawing toolbar (REA evidence: toolbar #2) ===== -->
+    <nav class="toolbar left-toolbar" role="toolbar" aria-label="Drawing tools" id="left-toolbar">
+      <button class="tb-btn icon-only tool" data-tool="cursor" title="커서" aria-pressed="true"><svg><use href="#i-cursor"/></svg></button>
+      <span class="hsep"></span>
+      <button class="tb-btn icon-only tool" data-tool="trendline" title="추세선"><svg><use href="#i-trend"/></svg></button>
+      <button class="tb-btn icon-only tool" data-tool="hline" title="수평선"><svg><use href="#i-hline"/></svg></button>
+      <button class="tb-btn icon-only tool" data-tool="vline" title="수직선"><svg><use href="#i-vline"/></svg></button>
+      <button class="tb-btn icon-only tool" data-tool="rect" title="사각형"><svg><use href="#i-rect"/></svg></button>
+      <button class="tb-btn icon-only tool" data-tool="fib" title="피보나치 되돌림"><svg><use href="#i-fib"/></svg></button>
+      <button class="tb-btn icon-only tool" data-tool="text" title="텍스트"><svg><use href="#i-text"/></svg></button>
+      <span class="hsep"></span>
+      <button class="tb-btn icon-only tool" data-tool="measure" title="재기"><svg><use href="#i-measure"/></svg></button>
+      <button class="tb-btn icon-only" id="btn-zoom-in" title="확대"><svg><use href="#i-zoom"/></svg></button>
+      <span class="hsep"></span>
+      <button class="tb-btn icon-only toggle" id="btn-magnet" title="마그넷: 드로잉을 가까운 시고저종 값에 맞춤" aria-pressed="false"><svg><use href="#i-magnet"/></svg></button>
+      <button class="tb-btn icon-only toggle" id="btn-lock" title="드로잉 잠그기" aria-pressed="false"><svg><use href="#i-lock"/></svg></button>
+      <button class="tb-btn icon-only toggle" id="btn-hide" title="드로잉 모두 숨기기" aria-pressed="false"><svg><use href="#i-eye"/></svg></button>
+      <span class="grow"></span>
+      <button class="tb-btn icon-only" id="btn-remove-all" title="오브젝트 없애기"><svg><use href="#i-trash"/></svg></button>
+    </nav>
+
+    <!-- ===== Chart region (REA evidence: region "Chart #1") ===== -->
+    <section class="chart-region" id="chart-region" aria-label="Chart #1">
+      <div class="chart-wrap" id="chart-wrap">
+        <div id="chart"></div>
+        <canvas id="draw-layer" class="draw-layer"></canvas>
+        <div class="legend" id="legend">
+          <div class="legend-row main-legend">
+            <span class="logo" id="legend-logo">B</span>
+            <button class="legend-btn" id="legend-symbol" title="종목 바꾸기">Bitcoin / TetherUS</button>
+            <span class="dot">·</span>
+            <button class="legend-btn" id="legend-interval" title="인터벌 바꾸기">1D</button>
+            <span class="dot">·</span>
+            <span id="legend-exchange">Binance</span>
+            <span class="market-status" id="market-status" title="장 개장"><i></i>장 개장</span>
+            <span class="ohlc" id="ohlc"></span>
+          </div>
+          <div class="legend-row quote-row">
+            <button class="quote-btn sell" id="btn-sell"><b id="bid-price">—</b><small>셀</small></button>
+            <span class="spread" id="spread">—</span>
+            <button class="quote-btn buy" id="btn-buy"><b id="ask-price">—</b><small>바이</small></button>
+            <span class="countdown" id="countdown" title="봉 마감까지 남은 시간"></span>
+          </div>
+          <div class="legend-row"><button class="legend-toggle" id="legend-toggle" title="인디케이터 범례 접기/펴기" hidden><svg><use href="#i-chevron"/></svg><span id="legend-count">0</span></button></div>
+          <div id="study-legends"></div>
+        </div>
+        <button class="data-status" id="data-status" data-state="connecting" title="시세 연결 상태. 누르면 다시 연결">연결 중</button>
+        <div class="measure-tip" id="measure-tip" hidden></div>
+        <div class="watermark-note">REA · lightweight-charts</div>
+      </div>
+
+      <!-- ===== Bottom toolbar (REA evidence: range toolbar) ===== -->
+      <footer class="toolbar bottom-toolbar" role="toolbar" aria-label="Range toolbar">
+        <div class="ranges" id="ranges">
+          <button class="tb-btn range" data-range="1D" title="1 day in 1 minute intervals">1D</button>
+          <button class="tb-btn range" data-range="5D" title="5 days in 5 minutes intervals">5D</button>
+          <button class="tb-btn range" data-range="1M" title="1 month in 30 minutes intervals">1M</button>
+          <button class="tb-btn range" data-range="3M" title="3 months in 1 hour intervals">3M</button>
+          <button class="tb-btn range" data-range="6M" title="6 months in 2 hours intervals">6M</button>
+          <button class="tb-btn range" data-range="YTD" title="Year to day in 1 day intervals">YTD</button>
+          <button class="tb-btn range" data-range="1Y" title="1 year in 1 day intervals">1Y</button>
+          <button class="tb-btn range" data-range="5Y" title="5 years in 1 week intervals">5Y</button>
+          <button class="tb-btn range" data-range="ALL" title="All data in 1 month intervals">전체</button>
+          <span class="sep"></span>
+          <button class="tb-btn icon-only" id="btn-goto" title="가기"><svg><use href="#i-goto"/></svg></button>
+          <input type="date" id="goto-date" class="goto-date" hidden />
+        </div>
+        <div class="replay-bar" id="replay-bar" hidden>
+          <button class="tb-btn icon-only" id="replay-play" title="재생/일시정지"><svg><use href="#i-play"/></svg></button>
+          <button class="tb-btn icon-only" id="replay-step" title="한 봉 앞으로"><svg><use href="#i-step"/></svg></button>
+          <select id="replay-speed" class="select"><option value="1000">1x</option><option value="500" selected>2x</option><option value="200">5x</option><option value="100">10x</option></select>
+          <span class="replay-pos" id="replay-pos"></span>
+          <button class="tb-btn" id="replay-exit">리플레이 끝내기</button>
+        </div>
+        <span class="grow"></span>
+        <button class="tb-btn" id="btn-timezone" title="타임존"><span id="clock">00:00:00 UTC</span></button>
+      </footer>
+    </section>
+
+    <!-- ===== Right panel: watchlist + symbol details (REA evidence) ===== -->
+    <aside class="right-panel" id="right-panel">
+      <div class="panel" id="panel-bot">
+        <div class="panel-head"><b>자동매매</b><span class="tag" id="bot-status">연결 중</span><span class="grow"></span><label class="switch" title="자동매매 켜기/끄기"><input type="checkbox" id="bot-toggle" aria-label="자동매매 켜기" /><span></span></label></div>
+        <div class="bot-body">
+          <div class="muted">모의 계좌 평가액</div>
+          <div class="bot-equity"><span id="bot-equity">—</span> <small>USDT</small></div>
+          <div id="bot-total">—</div>
+          <p id="bot-outlook"></p>
+          <dl class="bot-kv">
+            <dt class="only-5m">5분봉 추세</dt><dd class="only-5m" id="bot-m5">—</dd>
+            <dt>1시간봉 추세</dt><dd id="bot-hour">—</dd>
+            <dt>일봉 추세</dt><dd id="bot-day">—</dd>
+            <dt>보유 수량</dt><dd id="bot-qty">—</dd>
+            <dt>평가 손익</dt><dd id="bot-open">—</dd>
+            <dt>실현 손익</dt><dd id="bot-realized">—</dd>
+            <dt>남은 현금</dt><dd id="bot-cash">—</dd>
+          </dl>
+          <div class="bot-actions"><button class="tb-btn pill" id="bot-buy" disabled>지금 매수</button><button class="tb-btn pill" id="bot-sell" disabled>전량 매도</button></div>
+          <h4 id="bot-settings-head">설정</h4>
+          <p class="only-view" id="bot-rule"></p>
+          <form class="bot-form" id="bot-settings">
+            <label for="bot-strategy">매매 규칙</label><select id="bot-strategy"><option value="5m+lines">5분봉+보조선</option><option value="5m">5분봉 전부</option><option value="1h+1d">1시간봉+일봉</option><option value="1d">일봉만</option><option value="1h">1시간봉만</option></select>
+            <label for="bot-order">1회 매수(USDT)</label><input id="bot-order" type="number" min="1" step="any" required />
+            <label for="bot-loss">손실 한도(USDT)</label><input id="bot-loss" type="number" min="1" step="any" required />
+            <button class="tb-btn pill primary" id="bot-save" disabled>저장</button>
+          </form>
+          <div class="only-5m" id="bot-lines-box"><h4>보조선 학습</h4><p id="bot-lines-note"></p><dl class="bot-kv" id="bot-lines"></dl></div>
+          <h4>체결 내역</h4><div id="bot-trades"></div>
+          <h4>판단 기록</h4><div id="bot-decisions"></div>
+          <div class="bot-actions"><button class="tb-btn pill" id="bot-reset">계좌 초기화</button></div>
+        </div>
+      </div>
+      <div class="panel" id="panel-watchlist" hidden>
+        <div class="panel-head">
+          <button class="tb-btn" id="btn-watchlist-title">왓치리스트 <svg class="chev"><use href="#i-chevron"/></svg></button>
+          <span class="grow"></span>
+          <button class="tb-btn icon-only" id="btn-add-symbol" title="심볼 넣기"><svg><use href="#i-plus"/></svg></button>
+          <button class="tb-btn icon-only" id="btn-advanced-view" title="어드밴스트 뷰"><svg><use href="#i-template"/></svg></button>
+          <button class="tb-btn icon-only" id="btn-wl-settings" title="설정"><svg><use href="#i-more"/></svg></button>
+        </div>
+        <div class="wl-table">
+          <div class="wl-header"><span class="c-sym">심볼</span><span class="c-num">현재가</span><span class="c-num">체인지</span><span class="c-num">변동%</span></div>
+          <div class="wl-body" id="wl-body"></div>
+        </div>
+        <div class="symbol-card" id="symbol-card">
+          <div class="sc-head">
+            <span class="logo lg" id="sc-logo">B</span>
+            <b id="sc-symbol">BTCUSDT</b>
+            <span class="grow"></span>
+            <button class="tb-btn icon-only" title="메트릭"><svg><use href="#i-template"/></svg></button>
+            <button class="tb-btn icon-only" id="btn-sc-flag" title="왓치리스트에 넣기"><svg><use href="#i-flag"/></svg></button>
+            <button class="tb-btn icon-only" title="더보기"><svg><use href="#i-more"/></svg></button>
+          </div>
+          <div class="sc-sub"><a id="sc-name" href="#" target="_blank" rel="noopener">Bitcoin / TetherUS</a> <span class="muted">· <span id="sc-exchange">BINANCE</span></span></div>
+          <div class="sc-sub muted"><span id="sc-type">현물 · 가상화폐</span></div>
+          <div class="sc-price"><b id="sc-last">—</b> <small id="sc-currency">USDT</small></div>
+          <div class="sc-change" id="sc-change">—</div>
+          <div class="sc-status"><i></i>장 개장</div>
+          <div class="sc-grid">
+            <div><div class="muted">볼륨(24시간)</div><div id="sc-vol">—</div></div>
+            <div><div class="muted">평균 볼륨(30일)</div><div id="sc-avgvol">—</div></div>
+            <div style="grid-column:1/-1"><div class="muted">24시간 범위</div><div id="sc-range">—</div></div>
+          </div>
+          <div class="sc-volbar"><i id="sc-volbar-fill"></i></div>
+          <div class="sc-section">
+            <div class="sc-title">성과</div>
+            <div class="perf-grid" id="perf-grid"></div>
+          </div>
+          <div class="sc-section">
+            <div class="sc-title">테크니컬즈 <span class="muted" id="tech-interval">1D</span></div>
+            <div class="tech-gauge" id="tech-gauge">
+              <div class="gauge-bar"><i id="gauge-needle"></i></div>
+              <div class="gauge-labels"><span>강한 셀</span><span>셀</span><span>중립</span><span>바이</span><span>강한 바이</span></div>
+              <div class="gauge-value" id="gauge-value">중립</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panel-alerts" hidden>
+        <div class="panel-head"><b>얼러트</b><span class="grow"></span><button class="tb-btn icon-only" id="btn-alert-add" title="얼러트 만들기"><svg><use href="#i-plus"/></svg></button></div>
+        <div class="list" id="alerts-list"></div>
+      </div>
+
+      <div class="panel" id="panel-objects" hidden>
+        <div class="panel-head"><b>오브젝트 트리</b></div>
+        <div class="list" id="objects-list"></div>
+      </div>
+
+      <div class="panel" id="panel-book" hidden>
+        <div class="panel-head"><b id="book-title">호가창</b></div>
+        <div class="ob">
+          <div class="ob-head"><span>가격</span><span>수량</span><span>누적</span></div>
+          <div class="ob-side" id="ob-asks"></div>
+          <div class="ob-mid" id="ob-mid"></div>
+          <div class="ob-side" id="ob-bids"></div>
+        </div>
+        <div class="panel-head sub"><b>체결</b></div>
+        <div class="trades" id="trades-list"></div>
+      </div>
+    </aside>
+
+    <!-- ===== Right icon rail (REA evidence: toolbar with Watchlist / Alerts / Object tree ...) ===== -->
+    <nav class="toolbar right-rail" role="toolbar" aria-label="Side panels">
+      <button class="tb-btn icon-only rail" data-panel="panel-bot" title="자동매매" aria-pressed="true"><svg><use href="#i-bot"/></svg></button>
+      <button class="tb-btn icon-only rail" data-panel="panel-watchlist" title="왓치리스트, 상세 정보" aria-pressed="false"><svg><use href="#i-watchlist"/></svg></button>
+      <button class="tb-btn icon-only rail" data-panel="panel-alerts" title="얼러트"><svg><use href="#i-alert"/></svg><span class="badge" id="alerts-badge" hidden></span></button>
+      <button class="tb-btn icon-only rail" data-panel="panel-objects" title="오브젝트 트리"><svg><use href="#i-tree"/></svg></button>
+      <button class="tb-btn icon-only rail" data-panel="panel-book" title="호가창과 체결"><svg><use href="#i-book"/></svg></button>
+      <span class="hsep"></span>
+      <button class="tb-btn icon-only soon" title="스크리너"><svg><use href="#i-screener"/></svg></button>
+      <button class="tb-btn icon-only soon" title="파인 에디터"><svg><use href="#i-pine"/></svg></button>
+      <button class="tb-btn icon-only soon" title="캘린더"><svg><use href="#i-calendar"/></svg></button>
+      <button class="tb-btn icon-only soon" title="채팅"><svg><use href="#i-chat"/></svg></button>
+      <span class="grow"></span>
+      <button class="tb-btn icon-only" id="btn-theme" title="밝게/어둡게"><svg><use href="#i-moon"/></svg></button>
+      <button class="tb-btn icon-only soon" title="도움"><svg><use href="#i-help"/></svg></button>
+    </nav>
+  </div>
+</div>
+
+<!-- ===== Modals ===== -->
+<div class="modal-backdrop" id="modal-backdrop" hidden>
+  <div class="modal" id="modal-symbol" hidden>
+    <div class="modal-head"><b>심볼 찾기</b><span class="grow"></span><button class="tb-btn icon-only modal-close"><svg><use href="#i-close"/></svg></button></div>
+    <input class="modal-input" id="symbol-search-input" placeholder="찾기 (예: ETH, KRW-BTC, BTCUSDT.P)" autocomplete="off" />
+    <div class="chips" id="symbol-exchanges"></div>
+    <div class="modal-list" id="symbol-search-list"></div>
+  </div>
+
+  <div class="modal" id="modal-indicators" hidden>
+    <div class="modal-head"><b>지표</b><span class="grow"></span><button class="tb-btn icon-only modal-close"><svg><use href="#i-close"/></svg></button></div>
+    <input class="modal-input" id="indicator-search-input" placeholder="지표 찾기" autocomplete="off" />
+    <div class="modal-list" id="indicator-list"></div>
+  </div>
+
+  <div class="modal small" id="modal-alert" hidden>
+    <div class="modal-head"><b>얼러트 만들기</b><span class="grow"></span><button class="tb-btn icon-only modal-close"><svg><use href="#i-close"/></svg></button></div>
+    <label class="field">심볼 <input id="alert-symbol" readonly /></label>
+    <label class="field">조건
+      <select id="alert-cond" class="select"><option value="cross">크로싱</option><option value="above">위로 크로싱</option><option value="below">아래로 크로싱</option></select>
+    </label>
+    <label class="field">가격 <input id="alert-price" type="number" step="any" /></label>
+    <label class="field">메시지 <input id="alert-msg" placeholder="{{ticker}} {{price}} 도달" /></label>
+    <div class="modal-actions"><button class="tb-btn pill primary" id="alert-create">만들기</button></div>
+  </div>
+
+  <div class="modal small" id="modal-study" hidden>
+    <div class="modal-head"><b>지표 설정</b><span class="grow"></span><button class="tb-btn icon-only modal-close"><svg><use href="#i-close"/></svg></button></div>
+    <div class="modal-list" id="study-fields"></div>
+    <div class="modal-actions"><button class="tb-btn pill" id="study-reset">기본값</button><span style="width:8px"></span><button class="tb-btn pill primary modal-close">확인</button></div>
+  </div>
+
+  <div class="modal small" id="modal-settings" hidden>
+    <div class="modal-head"><b>차트 설정</b><span class="grow"></span><button class="tb-btn icon-only modal-close"><svg><use href="#i-close"/></svg></button></div>
+    <label class="field row"><span>테마</span><select id="set-theme" class="select"><option value="light">밝게</option><option value="dark">어둡게</option></select></label>
+    <label class="field row"><span>타임존</span><select id="set-tz" class="select"><option value="utc">UTC</option><option value="local">이 PC 시간</option></select></label>
+    <label class="field row"><span>그리드</span><input type="checkbox" id="set-grid" checked /></label>
+    <label class="field row"><span>볼륨</span><input type="checkbox" id="set-volume" checked /></label>
+    <label class="field row"><span>상승 색</span><input type="color" id="set-up" value="#089981" /></label>
+    <label class="field row"><span>하락 색</span><input type="color" id="set-down" value="#f23645" /></label>
+    <label class="field row"><span>현재가 선</span><input type="checkbox" id="set-priceline" checked /></label>
+    <label class="field row"><span>캔들 꼬리</span><input type="checkbox" id="set-wick" /></label>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

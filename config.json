@@ -1,0 +1,13 @@
+{
+  "mode": "paper",
+  "symbol": "BTCUSDT",
+  "strategy": "5m+lines",
+  "hull_length": 55,
+  "heikin_ashi": true,
+  "order_usdt": 100,
+  "max_loss_usdt": 30,
+  "max_signal_age_hours": 2,
+  "paper_balance_usdt": 1000,
+  "fee_rate": 0.001,
+  "slippage_rate": 0.0002
+}
