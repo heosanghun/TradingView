@@ -9,6 +9,7 @@ STRATEGIES = ("5m+lines", "5m", "1h+1d", "1h", "1d")
 DEFAULTS = {
     "mode": "paper",
     "symbol": "BTCUSDT",
+    "signals": "usd",
     "strategy": "1h+1d",
     "hull_length": 55,
     "heikin_ashi": True,
@@ -40,6 +41,10 @@ def validate(user):
         raise ValueError("보조선 학습은 하이킨아시, Hull 55 기준입니다")
     if not cfg["symbol"].endswith("USDT"):
         raise ValueError("symbol은 BTCUSDT처럼 USDT로 끝나야 합니다")
+    if cfg["signals"] not in ("usd", "bybit"):
+        raise ValueError("signals는 usd(달러 시세, 트레이딩뷰 BTCUSD와 같음)나 bybit이어야 합니다")
+    if cfg["signals"] == "usd" and cfg["symbol"] != "BTCUSDT":
+        raise ValueError("BTCUSDT가 아니면 config.json의 signals를 bybit으로 바꾸세요")
     names = {"order_usdt": "1회 매수 금액", "max_loss_usdt": "손실 한도", "paper_balance_usdt": "시작 금액",
              "hull_length": "hull_length"}
     for k, name in names.items():

@@ -13,13 +13,13 @@ HOUR = 3_600_000
 DAY = 86_400_000
 
 
-def http_json(url, params=None, retries=4):
+def http_json(url, params=None, retries=4, timeout=15):
     if params:
         url += "?" + urllib.parse.urlencode(params)
     for attempt in range(retries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "hullbot/1.0"})
-            with urllib.request.urlopen(req, timeout=15) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 return json.load(r)
         except Exception:
             if attempt == retries - 1:

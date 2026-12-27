@@ -326,8 +326,31 @@ class Demo extends Exchange {
   }
 }
 
+// ---- 달러 시세(BTCUSD) ----------------------------------------------------
+// 이 프로그램의 서버가 Coinbase·Bitstamp·Kraken 평균으로 만든다(hullbot/usd.py). 봇의 신호와 같은 봉이다.
+class UsdIndex extends Exchange {
+  constructor() { super('INDEX', 'USD 평균'); this.intervals = BINANCE_IV; }
+  async _fetchSymbols() { return [{ symbol: 'BTCUSD', base: 'BTC', quote: 'USD', name: this.info('BTCUSD').name }]; }
+  async klines(symbol, interval, { limit = 1000, endTime } = {}) { return (await getJSON(`/api/klines?interval=${interval}&limit=${Math.min(limit, 1000)}${endTime ? `&end=${endTime}` : ''}`, 30000)).map((k) => bar(Math.floor(k[0] / 1000), k[1], k[2], k[3], k[4], k[5])); }
+  async tickers(symbols) { return [{ symbol: symbols[0], ...(await getJSON('/api/day', 30000)) }]; }
+  stream(spec, onEvent, onStatus) {
+    let stopped = false, n = 0; const symbol = spec.chart?.symbol || spec.tickers[0];
+    const tick = async () => {
+      try {
+        if (spec.chart && !document.hidden) for (const b of await this.klines(symbol, spec.chart.interval, { limit: 2 })) { if (stopped) return; onEvent({ type: 'kline', symbol, bar: b }); onEvent({ type: 'bookTicker', symbol, bid: b.close, ask: b.close }); }
+        if (n++ % 15 === 0) for (const q of await this.tickers([symbol])) if (!stopped) onEvent({ type: 'ticker', symbol, quote: q });
+        if (!stopped) onStatus?.('open');
+      } catch (e) { if (!stopped) onStatus?.('error', e); }
+      if (!stopped) setTimeout(tick, 1500);
+    };
+    tick();
+    return { close() { stopped = true; onStatus?.('closed'); } };
+  }
+}
+
 // ---- registry --------------------------------------------------------------
 export const EXCHANGES = {
+  INDEX: new UsdIndex(),
   BINANCE: new Binance(),
   BYBIT: new Bybit(),
   OKX: new OKX(),
@@ -341,6 +364,7 @@ export function symbolInfo(id) { const { exchange, symbol } = parseId(id); retur
 
 // Default watchlist (grouped like TradingView's sections).
 export const DEFAULT_WATCHLIST = [
+  { group: '트레이딩뷰 기준', ids: ['INDEX:BTCUSD'] },
   { group: 'Binance', ids: ['BINANCE:BTCUSDT', 'BINANCE:ETHUSDT', 'BINANCE:BNBUSDT', 'BINANCE:SOLUSDT', 'BINANCE:XRPUSDT', 'BINANCE:DOGEUSDT'] },
   { group: '무기한 선물', ids: ['BINANCE:BTCUSDT.P', 'BINANCE:ETHUSDT.P', 'BINANCE:SOLUSDT.P'] },
   { group: '업비트 원화', ids: ['UPBIT:KRW-BTC', 'UPBIT:KRW-ETH', 'UPBIT:KRW-XRP', 'UPBIT:KRW-SOL'] },

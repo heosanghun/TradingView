@@ -14,6 +14,7 @@ from .broker import BybitBroker, NothingToSell, PaperBroker, Rejected
 from .config import ROOT, api_keys
 from .data import DAY, HOUR, MIN5, bybit_klines, closed_only, http_json
 from .strategy import evaluate, plan, signals
+from .usd import INDEX
 
 log = logging.getLogger("hullbot")
 MODE_KO = {"paper": "모의매매", "demo": "Bybit 데모", "live": "실거래"}
@@ -37,19 +38,25 @@ def closed_bars(symbol, frames):
     return out
 
 
-def market_data(symbol):
+def market_data(symbol, source="bybit"):
     """마감된 1시간봉과 일봉"""
+    if source == "usd":
+        return [INDEX.closed(s) for s in (HOUR, DAY)]
     return closed_bars(symbol, (("60", HOUR), ("D", DAY)))
 
 
-def market_data_5m(symbol):
+def market_data_5m(symbol, source="bybit"):
     """마감된 5분봉, 1시간봉, 일봉"""
+    if source == "usd":
+        return [INDEX.closed(s) for s in (MIN5, HOUR, DAY)]
     return closed_bars(symbol, (("5", MIN5), ("60", HOUR), ("D", DAY)))
 
 
 class Bot:
-    def __init__(self, cfg, broker=None, folder=ROOT, data=market_data, data_5m=market_data_5m):
-        self.cfg, self.data, self.data_5m = cfg, data, data_5m
+    def __init__(self, cfg, broker=None, folder=ROOT, data=None, data_5m=None):
+        self.cfg = cfg
+        self.data = data or (lambda symbol: market_data(symbol, cfg["signals"]))
+        self.data_5m = data_5m or (lambda symbol: market_data_5m(symbol, cfg["signals"]))
         self.state_path = Path(folder) / "state" / f"{cfg['mode']}.json"
         self.trades_path = Path(folder) / "logs" / f"trades-{cfg['mode']}.csv"
         self.decisions_path = Path(folder) / "logs" / f"decisions-{cfg['mode']}.jsonl"

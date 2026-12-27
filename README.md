@@ -4,6 +4,9 @@
 봇이 매시 정각에 스스로 판단해 **내장 모의 거래소**에서 사고팝니다. 거래소 계정, API 키, 추가 설치가 필요 없습니다.
 
 - 시세는 Bybit 등 거래소의 공개 시세를 인터넷으로 받습니다(로그인과 키 불필요).
+- 차트와 신호의 기준은 달러 시세 `BTCUSD`입니다. Coinbase·Bitstamp·Kraken 평균(`hullbot/usd.py`)으로, 트레이딩뷰의 `BTCUSD · CRYPTO`와 몇 달러 안에서 맞습니다. 기준선에 아슬아슬하게 걸리는 표시는 다를 수 있습니다.
+- 모의 체결은 Bybit `BTCUSDT` 호가로 합니다. 신호까지 Bybit 시세로 하려면 `config.json`에 `"signals": "bybit"`을 넣고 차트에서 `BYBIT:BTCUSDT`를 고르세요. 트레이딩뷰도 `BYBIT:BTCUSDT`로 두면 같은 시세를 봅니다.
+- 진행 중인 봉의 표시는 마감 전에 떴다 사라질 수 있습니다(트레이딩뷰도 같음). 봇은 마감된 봉만 봅니다.
 - 내장 거래소는 실제 호가에 수수료와 슬리피지를 더해 체결하는 **모의 돈**입니다. 실제 코인을 사고팔려면 거래소 연결이 필요합니다(아래 "데모와 실거래").
 - 차트는 하이킨아시, Hull Suite, UT Bot, RSI Swing, 볼린저 200, Stochastic RSI로 시작합니다. 지표와 신호 계산은 하이킨아시 봉 기준이라 트레이딩뷰 화면의 표시와 맞습니다.
 - 브라우저를 닫아도 매매는 계속되고, 검은 명령 창을 닫으면 멈춥니다. 화면은 이 PC에서만 열립니다.
@@ -90,5 +93,5 @@
 ## 테스트
 
 ```powershell
-C:\Project\duckenv\Scripts\python.exe -X utf8 -m unittest tests.test_indicators tests.test_bot tests.test_server tests.test_5m tests.test_share
+C:\Project\duckenv\Scripts\python.exe -X utf8 -m unittest tests.test_indicators tests.test_bot tests.test_server tests.test_5m tests.test_share tests.test_usd
 ```

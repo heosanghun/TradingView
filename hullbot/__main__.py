@@ -8,7 +8,7 @@ from .data import history_1h
 def show_signals(cfg):
     from .bot import kst, market_data
     from .strategy import evaluate, signals
-    h, d = market_data(cfg["symbol"])
+    h, d = market_data(cfg["symbol"], cfg["signals"])
     _, day = evaluate(h, d, cfg["strategy"], cfg["hull_length"], cfg["heikin_ashi"])
     for name, bars in (("1시간봉", h), ("일봉", d)):
         trend, sig = signals(bars, cfg["hull_length"], cfg["heikin_ashi"])

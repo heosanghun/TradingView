@@ -10,6 +10,7 @@ import logging
 import mimetypes
 import threading
 import time
+import urllib.parse
 import webbrowser
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,6 +20,7 @@ from . import config
 from .bot import Bot, seconds_to_next_check, setup_logging, single_instance
 from .broker import last_price
 from .data import MIN5, http_json
+from .usd import INDEX
 
 log = logging.getLogger("hullbot")
 WEB = config.ROOT / "web"
@@ -36,7 +38,8 @@ def tail(path, n):
 
 class Engine:
     """봇을 배경에서 돌리고 화면의 요청을 처리한다."""
-    def __init__(self, cfg, bot=None, price=last_price, folder=config.ROOT):
+    def __init__(self, cfg, bot=None, price=last_price, folder=config.ROOT, index=INDEX):
+        self.index = index
         self.folder = Path(folder)
         self.bot = bot or Bot(cfg, folder=folder)
         self.bot.state.setdefault("enabled", True)
@@ -77,9 +80,19 @@ class Engine:
             "settings": {k: cfg[k] for k in EDITABLE},
             "trades": [{"time": r[0], "side": r[1], "qty": float(r[2]), "price": float(r[3]), "usdt": float(r[4]),
                         "pnl": float(r[5]), "why": r[7]} for r in trades],
-            "decisions": self._decisions(),
+            "decisions": self._decisions(), "signals": cfg["signals"], "index": self._index_price(),
             "public_url": "".join(tail(self.folder / "state" / "public_url.txt", 1)).strip(),
         }
+
+    def _index_price(self):
+        """차트(달러 시세)에 매수가 선을 맞춰 그리기 위한 현재 달러 가격"""
+        if self.bot.cfg["signals"] != "usd" or not self.bot.view:
+            return None
+        try:
+            return self.index.last()
+        except Exception as e:
+            log.debug("달러 시세 조회 실패: %s", e)
+            return None
 
     def _decisions(self):
         """최근 판단부터. 5분마다 쌓이는 '유지'는 맨 위 하나만 보여 준다."""
@@ -148,9 +161,22 @@ def handler(engine, port):
             if not self.allowed():
                 return self.reply(403, {"error": "허용되지 않은 접속입니다"})
             path = self.path.split("?")[0]
+            if path in ("/api/klines", "/api/day"):
+                return self.send_index(path)
             if path == "/api/state":
                 return self.reply(200, engine.snapshot())
             self.send_file(path)
+
+        def send_index(self, path):
+            """달러 시세(BTCUSD). 차트가 쓴다."""
+            try:
+                q = dict(urllib.parse.parse_qsl(self.path.partition("?")[2]))
+                self.reply(200, engine.index.day() if path == "/api/day" else
+                           engine.index.klines(q.get("interval", "5m"), q.get("limit", 1000), q.get("end")))
+            except ValueError as e:
+                self.reply(400, {"error": str(e)})
+            except Exception as e:
+                self.reply(502, {"error": f"달러 시세를 받지 못했습니다: {e}"})
 
         def send_file(self, path):
             file = (WEB / (path.lstrip("/") or "index.html")).resolve()
@@ -187,6 +213,8 @@ def viewer(engine):
 
         def do_GET(self):
             path = self.path.split("?")[0]
+            if path in ("/api/klines", "/api/day"):
+                return self.send_index(path)
             if path == "/api/state":
                 s = engine.snapshot()
                 return self.reply(200, {**s, "readonly": True, "public_url": "", "error": "시세 연결 재시도 중" if s["error"] else ""})

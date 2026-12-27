@@ -23,7 +23,7 @@ const CHART_TYPES = [
   { id: 'line', name: '라인' }, { id: 'area', name: '에어리어' }, { id: 'baseline', name: '베이스라인' }, { id: 'heikin', name: '하이킨아시' },
 ];
 const RANGES = { '1D': ['1m', 1440], '5D': ['5m', 1440], '1M': ['30m', 1488], '3M': ['1h', 2200], '6M': ['2h', 2200], 'YTD': ['1d', 0], '1Y': ['1d', 365], '5Y': ['1w', 261], 'ALL': ['1M', 240] };
-const INITIAL_BARS = 600;
+const INITIAL_BARS = 1000;
 const EXCHANGE_LINKS = {
   BINANCE: (i) => (i.perp ? `https://www.binance.com/en/futures/${i.base}${i.quote}` : `https://www.binance.com/en/trade/${i.base}_${i.quote}`),
   BYBIT: (i) => `https://www.bybit.com/trade/spot/${i.base}/${i.quote}`,
@@ -31,6 +31,7 @@ const EXCHANGE_LINKS = {
   UPBIT: (i) => `https://upbit.com/exchange?code=CRIX.UPBIT.${i.symbol}`,
   BITHUMB: (i) => `https://www.bithumb.com/react/trade/order/${i.base}-${i.quote}`,
   COINBASE: (i) => `https://www.coinbase.com/advanced-trade/spot/${i.symbol}`,
+  INDEX: () => "https://kr.tradingview.com/symbols/BTCUSD/",
   DEMO: () => '#',
 };
 
@@ -39,7 +40,7 @@ const saved = LS.get('rea-tv:layout', {});
 const migrateId = (s) => (s && !s.includes(':') ? `BINANCE:${s}` : s);
 function migrateStudyId(s) { const m = /^(sma|ema)(\d+)$/.exec(s); if (m) return { id: m[1], params: { length: +m[2] } }; return indicatorById(s) ? { id: s, params: {} } : null; }
 const state = {
-  symbol: migrateId(saved.symbol) || 'BYBIT:BTCUSDT',
+  symbol: migrateId(saved.symbol) || 'INDEX:BTCUSD',
   interval: saved.interval || '1h',
   chartType: saved.chartType || 'heikin',
   theme: saved.theme || 'dark',
@@ -223,7 +224,7 @@ function pushOverlays() { drawing.setStudyOverlays([...[...studies.values()].fla
 
 // 자동매매 체결을 차트에 표시한다(봇이 거래하는 종목일 때만).
 let botLine = null, botKey = '';
-const botHere = () => bot.state && state.symbol === `BYBIT:${bot.state.symbol}`;
+const botHere = () => bot.state && (state.symbol === `BYBIT:${bot.state.symbol}` || (bot.state.signals === 'usd' && state.symbol === 'INDEX:BTCUSD'));
 function botOverlays() {
   if (!botHere() || !bot.state.trades.length) return [];
   const bars = chartBars(); const items = [];
@@ -236,7 +237,7 @@ function botOverlays() {
 }
 function drawBotLine() {
   if (botLine) { mainSeries.removePriceLine(botLine); botLine = null; }
-  if (botHere() && bot.state.qty) botLine = mainSeries.createPriceLine({ price: bot.state.cost / bot.state.qty, color: '#2962ff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '봇 매수가' });
+  if (botHere() && bot.state.qty) botLine = mainSeries.createPriceLine({ price: bot.state.cost / bot.state.qty * (state.symbol === 'INDEX:BTCUSD' && bot.state.index ? bot.state.index / bot.state.price : 1), color: '#2962ff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '봇 매수가' });
 }
 // 봇의 매매 기준 봉이 바뀌면 차트도 한 번 그 봉으로 맞춘다. 그 뒤 직접 고른 봉은 건드리지 않는다.
 function followBotFrame(s) {
@@ -247,7 +248,7 @@ function followBotFrame(s) {
 }
 function onBotUpdate(s) {
   followBotFrame(s);
-  const key = `${s.trades.length}|${s.trades.at(-1)?.time}|${s.qty}`; if (key === botKey || !mainSeries) return;
+  const key = `${state.symbol}|${!!s.index}|${s.trades.length}|${s.trades.at(-1)?.time}|${s.qty}`; if (key === botKey || !mainSeries) return;
   botKey = key; pushOverlays(); drawBotLine();
 }
 function recomputeStudies(throttle = false, notify = false) {
@@ -829,6 +830,12 @@ document.addEventListener('keydown', (e) => {
   const url = new URLSearchParams(location.search);
   if (url.get('symbol')) state.symbol = migrateId(url.get('symbol').toUpperCase());
   if (url.get('interval') && INTERVALS.some((i) => i.id === url.get('interval'))) state.interval = url.get('interval');
+  // 예전 기본값(테더 시세)으로 저장된 화면을 트레이딩뷰와 같은 달러 시세로 한 번 옮긴다.
+  if (!LS.get('rea-tv:usd', false)) {
+    LS.set('rea-tv:usd', true);
+    if (state.symbol === 'BYBIT:BTCUSDT' && !url.get('symbol')) state.symbol = 'INDEX:BTCUSD';
+    if (!state.watchlist.some((g) => g.ids.includes('INDEX:BTCUSD'))) { state.watchlist.unshift({ group: '트레이딩뷰 기준', ids: ['INDEX:BTCUSD'] }); saveWatchlist(); renderWatchlist(); }
+  }
   document.body.dataset.theme = state.theme; $('#btn-theme use').setAttribute('href', state.theme === 'light' ? '#i-moon' : '#i-sun');
   createChart(); buildMenus(); renderAlerts(); renderWatchlist(); renderStatus();
   // Reachability probe runs in parallel with the first load; unreachable exchanges are hidden from search.

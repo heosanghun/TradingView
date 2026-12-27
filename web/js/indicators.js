@@ -98,8 +98,8 @@ export function utBot(bars, { key = 1, atrPeriod = 10, heikin = false, showStop 
     if (src[i] > stop[i] && above) { markers.push({ time: bars[i].time, position: 'belowBar', color: '#00bcd4', shape: 'arrowUp', text: 'Buy' }); signal = { time: bars[i].time, side: 'buy', text: 'UT Long' }; }
     if (src[i] < stop[i] && below) { markers.push({ time: bars[i].time, position: 'aboveBar', color: DOWN, shape: 'arrowDown', text: 'Sell' }); signal = { time: bars[i].time, side: 'sell', text: 'UT Short' }; }
   }
-  // Pine barcolor(): 스탑 위에서 마감하면 초록, 아래면 빨강
-  const barcolors = bars.map((_, i) => (isNaN(stop[i]) ? null : src[i] > stop[i] ? UP : src[i] < stop[i] ? DOWN : null));
+  // 사용자의 트레이딩뷰 화면과 같게: 스탑 아래면 모두 빨강, 위면 봉 자체의 색(오르면 초록, 내리면 빨강)
+  const barcolors = bars.map((_, i) => (isNaN(stop[i]) ? null : src[i] < stop[i] ? DOWN : null));
   return { lines: [{ id: 'stop', color: '#2962ff', data: showStop ? line : [], lineWidth: 2 }], markers, signal, barcolors };
 }
 
