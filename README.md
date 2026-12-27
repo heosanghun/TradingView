@@ -27,8 +27,8 @@
 | `signal.bat` | 현재 추세와 최근 표시 확인(차트와 대조용) |
 | `backtest.bat` | 2018년부터의 과거 성과 |
 | `start_share.bat` | 보기 전용 화면을 외부 주소로 공개(창을 닫으면 끊김) |
-| `start_background.bat` | 봇과 외부 연결을 창 없이 계속 실행(Windows 작업 스케줄러). 다른 앱을 닫아도 유지됨 |
-| `stop_background.bat` | 위 두 가지를 끔 |
+| `start_background.bat` | 봇과 외부 연결을 창 없이 계속 실행(Windows 작업 스케줄러). 다른 앱을 닫아도 유지되고 PC에 로그인할 때마다 자동으로 켜짐 |
+| `stop_background.bat` | 위 두 가지를 끄고 자동 실행도 멈춤 |
 | `start_bot.bat` | 화면 없이 봇만 실행(`config.json`의 `mode`를 따름). 모의매매는 위 프로그램과 동시에 켤 수 없음 |
 
 첫 실행 때는 이미 지나간 표시로 매수하지 않고 다음 표시부터 따릅니다.
@@ -62,7 +62,7 @@
 처음에는 [cloudflared 공식 배포본](https://github.com/cloudflare/cloudflared/releases)을 받아 `tools/cloudflared.exe`로 넣어야 합니다. 고정 주소는 Cloudflare 계정과 도메인이 있어야 합니다.
 직접 터널을 만들 때도 **8791에만** 연결하세요. 8790을 연결하면 주소를 아는 누구나 매매를 조작할 수 있습니다.
 현재 외부 주소는 매매 화면의 자동매매 패널에도 나옵니다.
-봇은 이 PC에서 돌기 때문에 PC가 꺼지거나 절전에 들어가면 멈춥니다. PC를 다시 켰을 때는 `start_background.bat`을 다시 실행하세요.
+봇은 이 PC에서 돌기 때문에 PC가 꺼지거나 절전에 들어가면 멈추고, 다시 로그인하면 자동으로 켜집니다(외부 주소는 바뀜).
 
 ## 구조
 
