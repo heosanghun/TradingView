@@ -112,6 +112,8 @@ class Engine:
                     self.command("settings", {"strategy": "5m+lines"})
                 ai.forget()
                 return {}
+            if name == "check":
+                return {"models": ai.check()}
             if name in ("analyze", "chat"):
                 question = str(body.get("question") or "").strip()[:2000] if name == "chat" else None
                 if question == "":

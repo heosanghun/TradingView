@@ -4,12 +4,14 @@
 보내는 것은 공개 시세와 지표, 보유 여부뿐이다. 계좌 금액이나 개인정보는 보내지 않는다.
 """
 import json
+import queue
 import re
 import threading
 import time
 import urllib.error
 import urllib.request
 from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from math import isnan
 
 from . import config, learn
@@ -28,7 +30,10 @@ MODELS = [
     ("nvidia/nemotron-3-ultra-550b-a55b", "Nemotron 3 Ultra", 12),
 ]
 EFFORTS = ("low", "high", "max")
-FIRST_WAIT, NEXT_WAIT, DEADLINE = 190, 60, 260  # 초. 다음 5분봉이 마감되기 전에 끝나야 한다
+GRACE, SHORT_GRACE, DEADLINE = 120, 30, 260  # 초. 고른 모델을 기다려 주는 시간, 최근에 늦었던 모델일 때의 시간, 다음 5분봉 전에 끝내야 하는 한계
+RIVALS = 3  # 고른 모델과 함께 물어볼 다음 순위 모델 수
+CHECK_WAIT = 90
+PROBE = "nvidia/nemotron-3.5-lightning-30b-a3b"  # 키 확인에만 쓰는 빠른 모델
 PER_MINUTE = 30  # 엔비디아 한도(보통 분당 40회)보다 낮게 스스로 막는다
 KEEP = 200
 
@@ -45,9 +50,9 @@ REPORT = "지금 차트를 분석하라. 순서: 한 줄 요약, 5분봉·1시�
 
 
 class AiError(Exception):
-    def __init__(self, message, auth=False):
+    def __init__(self, message, auth=False, busy=False, late=False, empty=False):
         super().__init__(message)
-        self.auth = auth
+        self.auth, self.busy, self.late, self.empty = auth, busy, late, empty
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -75,12 +80,12 @@ def explain(e):
     if isinstance(e, urllib.error.HTTPError):
         return {
             401: AiError("API 키가 맞지 않습니다. 앞뒤가 잘리지 않았는지 확인하세요", auth=True),
-            403: AiError("이 키로는 사용 권한이 없습니다. 엔비디아 사이트에서 휴대폰 인증을 마쳤는지 확인하세요", auth=True),
+            403: AiError("키가 맞지 않거나 사용 권한이 없습니다. 키 전체를 복사했는지, 휴대폰 인증을 마쳤는지 확인하세요", auth=True),
             404: AiError("이 모델은 지금 무료로 제공되지 않습니다"),
-            429: AiError("엔비디아의 1분 사용 한도를 넘었습니다"),
-        }.get(e.code, AiError(f"엔비디아 서버 오류 {e.code}"))
+            429: AiError("엔비디아의 1분 사용 한도를 넘었습니다", busy=True),
+        }.get(e.code, AiError(f"엔비디아 서버가 붐빕니다 ({e.code})" if e.code >= 500 else f"엔비디아 서버 오류 {e.code}", busy=e.code >= 500))
     if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):
-        return AiError("답이 너무 늦습니다")
+        return AiError("답이 너무 늦습니다", late=True)
     return AiError(f"연결 실패 ({type(e).__name__})")
 
 
@@ -132,6 +137,8 @@ class AI:
         self.cfg, self.env, self.http, self.clock = cfg, folder / ".env", http, clock
         self.calls, self.lock = deque(), threading.Lock()
         self.error, self.last, self.listed = "", None, (0.0, None)
+        self.retry_wait = 15
+        self.slow = set()  # 최근에 제때 답하지 못한 모델
 
     @property
     def key(self):
@@ -151,7 +158,7 @@ class AI:
                 names = names or None
         return [{"id": i, "name": n, "score": s, "listed": names is None or i in names} for i, n, s in MODELS]
 
-    def _call(self, model, messages, timeout, key):
+    def _call(self, model, messages, timeout, key, max_tokens=16384):
         with self.lock:
             now = self.clock()
             while self.calls and now - self.calls[0] > 60:
@@ -159,52 +166,103 @@ class AI:
             if len(self.calls) >= PER_MINUTE:
                 raise AiError("1분 사용 한도에 가까워 잠시 쉽니다")
             self.calls.append(now)
-        body = {"model": model, "messages": messages, "max_tokens": 16384, "stream": False}
+        body = {"model": model, "messages": messages, "max_tokens": max_tokens, "stream": False}
         if model.startswith("moonshotai/"):
             body["reasoning_effort"] = self.cfg["ai_effort"]
         r = self.http("chat/completions", body, key, timeout)
         text = r["choices"][0]["message"].get("content") or ""
         text = re.sub(r"(?s)<think>.*?</think>", "", text).strip()
         if not text:
-            raise AiError("AI가 빈 답을 보냈습니다")
+            raise AiError("AI가 빈 답을 보냈습니다", empty=True)
         return text
 
-    def ask(self, messages, read=lambda text: text, key=None):
-        """고른 모델에 묻고, 답이 없거나 형식이 틀리면 다음 순위 모델 두 개까지 묻는다. (답, 모델, 걸린 초)"""
-        key = key or self.key
+    def ask(self, messages, read=lambda text: text, grace=GRACE):
+        """고른 모델과 다음 순위 모델들에 동시에 묻는다. 무료 서버는 자주 붐벼서 차례로 기다리면 늦는다.
+
+        고른 모델이 답하면 바로 쓰고, grace초가 지나면 그때까지 온 답 중 순위가 가장 높은 것을 쓴다. (답, 모델, 걸린 초)
+        """
+        key = self.key
         if not key:
             raise AiError("엔비디아 API 키가 없습니다. 'AI 매매' 메뉴에서 넣어 주세요", auth=True)
         first = self.cfg["ai_model"]
-        order = [first] + [m["id"] for m in self.models() if m["listed"] and m["id"] != first][:2]
-        begin, errors = self.clock(), []
-        for i, model in enumerate(order):
-            left = DEADLINE - (self.clock() - begin)
-            if left < 10:
-                break
-            t = self.clock()
-            try:
-                answer = read(self._call(model, messages, min(left, NEXT_WAIT if i else FIRST_WAIT), key))
-            except Exception as e:
-                err = explain(e)
-                errors.append(f"{model.split('/')[-1]}: {err}")
-                if err.auth:
-                    self.error = str(err)
-                    raise err from None
-                continue
-            secs = round(self.clock() - t, 1)
-            self.error, self.last = "", {"model": model, "secs": secs, "at": int(time.time() * 1000), "skipped": errors}
-            return answer, model, secs
-        self.error = " / ".join(errors)
-        raise AiError(self.error)
+        order = [first] + [m["id"] for m in self.models() if m["listed"] and m["id"] != first][:RIVALS]
+        if first in self.slow:
+            grace = min(grace, SHORT_GRACE)
+        begin, results, stop = time.monotonic(), queue.Queue(), threading.Event()
+        spent = lambda: time.monotonic() - begin
+
+        def work(rank, model):
+            while True:
+                try:
+                    got = read(self._call(model, messages, max(5, DEADLINE - spent()), key))
+                    self.slow.discard(model)  # 늦게라도 답하면 다음에는 다시 충분히 기다린다
+                    return results.put((rank, got, round(spent(), 1)))
+                except Exception as e:
+                    err = explain(e)
+                    if not err.busy or spent() + self.retry_wait > DEADLINE - 10 or stop.wait(self.retry_wait):
+                        return results.put((rank, err, None))
+
+        for rank, model in enumerate(order):
+            threading.Thread(target=work, args=(rank, model), daemon=True).start()
+        waiting, errors, best = set(range(len(order))), {}, None
+        try:
+            while waiting and not (best and (best[0] < min(waiting) or spent() >= grace)):
+                try:
+                    rank, got, secs = results.get(timeout=max(0.01, (grace if best else DEADLINE) - spent()))
+                except queue.Empty:
+                    break
+                waiting.discard(rank)
+                if isinstance(got, AiError):
+                    errors[rank] = got
+                    if got.auth:
+                        self.error = str(got)
+                        raise got
+                elif best is None or rank < best[0]:
+                    best = (rank, got, secs)
+        finally:
+            stop.set()
+        if not best or best[0]:
+            self.slow.add(first)
+        name = lambda r: order[r].split("/")[-1]
+        notes = [f"{name(r)}: {errors.get(r, '답이 너무 늦습니다')}" for r in range(best[0] if best else len(order))]
+        if not best:
+            self.error = " / ".join(notes)
+            raise AiError(self.error)
+        rank, got, secs = best
+        self.error, self.last = "", {"model": order[rank], "secs": secs, "at": int(time.time() * 1000), "skipped": notes}
+        return got, order[rank], secs
 
     def connect(self, key):
-        """키를 실제로 한 번 써 본 뒤 맞을 때만 저장한다."""
+        """키가 맞는지만 확인하고 저장한다. 틀린 키는 바로 거절되므로, 서버가 붐벼서 답이 늦는 것은 실패로 치지 않는다."""
         key = str(key or "").strip()
         if not re.fullmatch(r"nvapi-[\w-]{20,200}", key, re.ASCII):
             raise AiError("nvapi- 로 시작하는 키 전체를 붙여 넣어 주세요")
-        _, model, secs = self.ask([{"role": "user", "content": "한국어로 '연결됨'이라고만 답해."}], key=key)
+        t = time.monotonic()
+        try:
+            self._call(PROBE, [{"role": "user", "content": "hi"}], 25, key, 16)
+        except Exception as e:
+            err = explain(e)
+            if err.auth or not (err.busy or err.late or err.empty):
+                raise err from None
         config.write_env("NVIDIA_API_KEY", key, self.env)
-        return model, secs
+        self.error = ""
+        return PROBE, round(time.monotonic() - t, 1)
+
+    def check(self):
+        """모든 모델에 짧은 질문을 동시에 보내 지금 답하는지와 걸린 시간을 잰다."""
+        key, rows = self.key, [m for m in self.models() if m["listed"]]
+        if not key:
+            raise AiError("엔비디아 API 키가 없습니다", auth=True)
+
+        def one(m):
+            t = time.monotonic()
+            try:
+                self._call(m["id"], [{"role": "user", "content": "한국어로 '네'라고만 답해."}], CHECK_WAIT, key, 4096)
+                return {**m, "secs": round(time.monotonic() - t, 1), "error": ""}
+            except Exception as e:
+                return {**m, "secs": None, "error": str(explain(e))}
+        with ThreadPoolExecutor(len(rows)) as pool:
+            return list(pool.map(one, rows))
 
     def forget(self):
         config.write_env("NVIDIA_API_KEY", None, self.env)
@@ -221,5 +279,5 @@ class AI:
         for h in list(history)[-6:]:
             if isinstance(h, dict) and h.get("role") in ("user", "assistant"):
                 msgs.append({"role": h["role"], "content": str(h.get("content", ""))[:2000]})
-        text, model, secs = self.ask(msgs + [{"role": "user", "content": question or REPORT}])
+        text, model, secs = self.ask(msgs + [{"role": "user", "content": question or REPORT}], grace=60)
         return {"text": text[:8000], "model": model, "secs": secs}

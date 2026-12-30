@@ -1,5 +1,6 @@
 import json
 import tempfile
+import time
 import unittest
 import urllib.error
 from pathlib import Path
@@ -40,6 +41,7 @@ def frames(last_flip=1):
 
 
 class FakeAPI:
+    """replies가 하나면 모두 같은 답을, 여럿이면 모델 순위대로 다른 답을 준다. 함수면 불러서 답을 얻는다."""
     def __init__(self, *replies):
         self.replies, self.sent = list(replies), []
 
@@ -47,7 +49,9 @@ class FakeAPI:
         if path == "models":
             return {"data": [{"id": m[0]} for m in ai.MODELS]}
         self.sent.append((body, key, timeout))
-        r = self.replies.pop(0) if len(self.replies) > 1 else self.replies[0]
+        rank = next((i for i, m in enumerate(ai.MODELS) if m[0] == body["model"]), 0)
+        r = self.replies[min(rank, len(self.replies) - 1)]
+        r = r() if callable(r) else r
         if isinstance(r, Exception):
             raise r
         return r
@@ -74,12 +78,44 @@ class Client(unittest.TestCase):
                 ai.parse(bad)
 
     def test_next_model_takes_over(self):
-        x = self.make(http_error(429), answer("말뿐인 답"), verdict("HOLD"))
+        x = self.make(http_error(404), answer("말뿐인 답"), verdict("HOLD"), verdict("BUY"))
         d = x.decide(frames(), "entry", 0.0024)
         self.assertEqual((d["action"], d["model"]), ("HOLD", ai.MODELS[2][0]))
-        self.assertEqual([b["model"] for b, _, _ in self.api.sent], [m[0] for m in ai.MODELS[:3]])
-        self.assertIn("reasoning_effort", self.api.sent[0][0])
-        self.assertNotIn("reasoning_effort", self.api.sent[1][0])
+        self.assertEqual(len(x.last["skipped"]), 2)
+        self.assertEqual({b["model"]: "reasoning_effort" in b for b, _, _ in self.api.sent},
+                         {m[0]: not i for i, m in enumerate(ai.MODELS[:4])})
+
+    def test_better_model_wins_within_the_grace_time(self):
+        slow = lambda: time.sleep(0.3) or verdict("BUY")
+        self.assertEqual(self.make(slow, verdict("HOLD")).decide(frames(), "entry", 0.0024)["action"], "BUY")
+        x = self.make(slow, verdict("HOLD"))
+        self.assertEqual(x.ask([], ai.parse, grace=0.05)[0]["action"], "HOLD")
+
+    def test_slow_model_gets_less_time_until_it_recovers(self):
+        wait = [0.4]
+        x = self.make(lambda: time.sleep(wait[0]) or verdict("BUY"), verdict("HOLD"))
+        ask = lambda: x.ask([], ai.parse, grace=0.1)[0]["action"]
+        self.assertEqual((ask(), x.slow), ("HOLD", {ai.MODELS[0][0]}))
+        time.sleep(0.5)  # 뒤늦게 온 답으로 회복한다
+        self.assertEqual(x.slow, set())
+        wait[0] = 0
+        self.assertEqual(ask(), "BUY")
+
+    def test_busy_server_is_asked_again(self):
+        busy = [http_error(529), http_error(503)]
+        x = self.make(lambda: busy.pop() if busy else verdict("BUY"), http_error(404))
+        x.retry_wait = 0
+        self.assertEqual(x.decide(frames(), "entry", 0.0024)["action"], "BUY")
+
+    def test_busy_server_does_not_lose_a_good_key(self):
+        for reply in (http_error(529), TimeoutError(), answer("")):
+            x = self.make(reply, key=None)
+            x.connect(KEY)
+            self.assertEqual(x.key, KEY)
+
+    def test_model_check(self):
+        rows = self.make(answer("네"), http_error(529)).check()
+        self.assertEqual([bool(r["error"]) for r in rows], [False] + [True] * (len(ai.MODELS) - 1))
 
     def test_wrong_key_stops_at_once_and_is_not_saved(self):
         x = self.make(http_error(401), key=None)
@@ -100,9 +136,9 @@ class Client(unittest.TestCase):
         x = self.make(answer("네"))
         x.clock = lambda: 100.0
         for _ in range(ai.PER_MINUTE):
-            x.ask([])
+            x._call("m", [], 5, KEY)
         with self.assertRaises(AiError):
-            x.ask([])
+            x._call("m", [], 5, KEY)
         self.assertEqual(len(self.api.sent), ai.PER_MINUTE)
 
     def test_no_key_never_calls(self):
@@ -133,6 +169,7 @@ class Trading(unittest.TestCase):
         self.api, self.data = FakeAPI(*replies), frames(flip)
         bot = Bot(cfg, PaperBroker(cfg, price=lambda s, side: 50000.0), folder, data_5m=lambda s: self.data,
                   ai=AI(cfg, folder, http=self.api))
+        bot.ai.retry_wait = 0
         bot.state.update(last_bar=self.data[0][-2][0], step=MIN5)
         if hold:
             bot.state.update(qty=0.002, cost_usdt=100.0, paper_cash=900.0, entry_ref=50_000.0)
@@ -182,7 +219,9 @@ class Trading(unittest.TestCase):
         bot = self.make("5m+ai", verdict("HOLD"))
         bot.consult()
         bot.consult()
-        self.assertEqual(len(self.api.sent), 1)
+        n = len(self.api.sent)
+        bot.consult()
+        self.assertEqual((len(self.api.sent), n <= 1 + ai.RIVALS), (n, True))
         b = self.data[0]
         more = [(b[-1][0] + (i + 1) * MIN5, *([b[-1][4] * 1.01] * 4), 1.0) for i in range(12)]
         self.data = (b + more, *self.data[1:])

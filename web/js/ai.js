@@ -31,7 +31,7 @@ export function renderAi(s) {
   $('#ai-status').className = `tag ${!a.has_key || a.error ? 'off' : 'on'}`;
   $('#ai-setup').hidden = a.has_key; $('#ai-main').hidden = !a.has_key;
   $('#ai-error').hidden = !a.error; $('#ai-error').textContent = a.error;
-  $('#ai-last').textContent = a.last ? `최근 답: ${short(a.last.model)}, ${a.last.secs}초${a.last.skipped.length ? ` (앞선 모델 실패: ${a.last.skipped.join(', ')})` : ''}` : '아직 받은 답이 없습니다.';
+  $('#ai-last').textContent = a.last ? `최근 답: ${short(a.last.model)}, ${a.last.secs}초${a.last.skipped.length ? ` (앞 순위 모델: ${a.last.skipped.join(', ')})` : ''}` : '아직 받은 답이 없습니다.';
   for (const [id, v] of [['#ai-rule', s.settings.strategy], ['#ai-model', s.settings.ai_model], ['#ai-effort', s.settings.ai_effort]]) { const el = $(id); if (document.activeElement !== el && [...el.options].some((o) => o.value === v)) el.value = v; }
   $('#ai-effort').disabled = !s.settings.ai_model.startsWith('moonshotai/');
   $('#ai-off').hidden = s.enabled;
@@ -60,7 +60,7 @@ export function initAi(opts) {
   $('#ai-key-form').addEventListener('submit', async (e) => {
     e.preventDefault(); const key = $('#ai-key').value; $('#ai-key').value = '';
     const r = await run('키를 확인하는 중', 'key', { key });
-    if (r) toast(`연결했습니다 (${short(r.model)}, ${r.secs}초). 이제 AL-BUY마다 AI가 확인합니다`);
+    if (r) toast('연결했습니다. 이제 AL-BUY마다 AI가 확인합니다');
   });
   $('#ai-rule').addEventListener('change', (e) => save({ strategy: e.target.value }, '매매 규칙을 바꿨습니다'));
   $('#ai-model').addEventListener('change', (e) => save({ ai_model: e.target.value }, '모델을 바꿨습니다'));
@@ -72,6 +72,10 @@ export function initAi(opts) {
     say('ai', r.text, `${short(r.model)} · ${r.secs}초`);
     history = [...history, { role: 'user', content: question || '지금 차트를 분석해 줘' }, { role: 'assistant', content: r.text }].slice(-6).map((h) => ({ ...h, content: h.content.slice(0, 2000) }));
   };
+  $('#ai-check').addEventListener('click', async () => {
+    const r = await run('모델마다 물어보는 중', 'check', {}); if (!r) return;
+    $('#ai-speeds').innerHTML = r.models.map((m) => `<dt>${esc(m.name)}</dt><dd class="${m.error ? 'down' : ''}">${m.error ? esc(m.error) : `${m.secs}초`}</dd>`).join('');
+  });
   $('#ai-analyze').addEventListener('click', () => ask('차트를 분석하는 중', 'analyze'));
   $('#ai-chat').addEventListener('submit', (e) => { e.preventDefault(); const q = $('#ai-question').value.trim(); if (!q || busy) return; $('#ai-question').value = ''; ask('답을 만드는 중', 'chat', q); });
 }

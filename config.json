@@ -1,7 +1,7 @@
 {
   "mode": "paper",
   "symbol": "BTCUSDT",
-  "strategy": "5m+lines",
+  "strategy": "5m+ai",
   "hull_length": 55,
   "heikin_ashi": true,
   "order_usdt": 100,
