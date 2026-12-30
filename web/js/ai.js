@@ -12,9 +12,9 @@ async function run(label, name, body) {
   busy = true; const t0 = Date.now();
   document.querySelectorAll('#panel-ai [data-ai]').forEach((b) => { b.disabled = true; });
   const show = () => { $('#ai-wait').textContent = `${label} ${Math.round((Date.now() - t0) / 1000)}초`; };
-  $('#ai-wait').hidden = false; show(); const timer = setInterval(show, 1000);
+  $('#ai-fail').hidden = true; $('#ai-wait').hidden = false; show(); const timer = setInterval(show, 1000);
   try { return await call(`ai/${name}`, body); }
-  catch (e) { toast(e.message, 'alert'); return null; }
+  catch (e) { toast(e.message, 'alert'); $('#ai-fail').textContent = e.message; $('#ai-fail').hidden = false; return null; }
   finally { clearInterval(timer); $('#ai-wait').hidden = true; busy = false; document.querySelectorAll('#panel-ai [data-ai]').forEach((b) => { b.disabled = false; }); refresh(); }
 }
 
