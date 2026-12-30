@@ -83,7 +83,7 @@ class Client(unittest.TestCase):
         self.assertEqual((d["action"], d["model"]), ("HOLD", ai.MODELS[2][0]))
         self.assertEqual(len(x.last["skipped"]), 2)
         self.assertEqual({b["model"]: "reasoning_effort" in b for b, _, _ in self.api.sent},
-                         {m[0]: not i for i, m in enumerate(ai.MODELS[:4])})
+                         {m[0]: not i for i, m in enumerate(ai.MODELS) if m[2] >= ai.TRADE_SCORE})
 
     def test_better_model_wins_within_the_grace_time(self):
         slow = lambda: time.sleep(0.3) or verdict("BUY")
@@ -221,7 +221,7 @@ class Trading(unittest.TestCase):
         bot.consult()
         n = len(self.api.sent)
         bot.consult()
-        self.assertEqual((len(self.api.sent), n <= 1 + ai.RIVALS), (n, True))
+        self.assertEqual((len(self.api.sent), n <= len(ai.MODELS)), (n, True))
         b = self.data[0]
         more = [(b[-1][0] + (i + 1) * MIN5, *([b[-1][4] * 1.01] * 4), 1.0) for i in range(12)]
         self.data = (b + more, *self.data[1:])

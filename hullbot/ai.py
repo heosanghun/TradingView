@@ -31,7 +31,7 @@ MODELS = [
 ]
 EFFORTS = ("low", "high", "max")
 GRACE, SHORT_GRACE, DEADLINE = 120, 30, 260  # 초. 고른 모델을 기다려 주는 시간, 최근에 늦었던 모델일 때의 시간, 다음 5분봉 전에 끝내야 하는 한계
-RIVALS = 3  # 고른 모델과 함께 물어볼 다음 순위 모델 수
+TRADE_SCORE = 25  # 매매 판단은 이 점수 이상인 모델에만 묻는다(직접 고른 모델은 예외). 설명은 모든 모델에 묻는다
 CHECK_WAIT = 90
 PROBE = "nvidia/nemotron-3.5-lightning-30b-a3b"  # 키 확인에만 쓰는 빠른 모델
 PER_MINUTE = 30  # 엔비디아 한도(보통 분당 40회)보다 낮게 스스로 막는다
@@ -176,7 +176,7 @@ class AI:
             raise AiError("AI가 빈 답을 보냈습니다", empty=True)
         return text
 
-    def ask(self, messages, read=lambda text: text, grace=GRACE):
+    def ask(self, messages, read=lambda text: text, grace=GRACE, score=0):
         """고른 모델과 다음 순위 모델들에 동시에 묻는다. 무료 서버는 자주 붐벼서 차례로 기다리면 늦는다.
 
         고른 모델이 답하면 바로 쓰고, grace초가 지나면 그때까지 온 답 중 순위가 가장 높은 것을 쓴다. (답, 모델, 걸린 초)
@@ -185,7 +185,7 @@ class AI:
         if not key:
             raise AiError("엔비디아 API 키가 없습니다. 'AI 매매' 메뉴에서 넣어 주세요", auth=True)
         first = self.cfg["ai_model"]
-        order = [first] + [m["id"] for m in self.models() if m["listed"] and m["id"] != first][:RIVALS]
+        order = [first] + [m["id"] for m in self.models() if m["listed"] and m["id"] != first and m["score"] >= score]
         if first in self.slow:
             grace = min(grace, SHORT_GRACE)
         begin, results, stop = time.monotonic(), queue.Queue(), threading.Event()
@@ -270,7 +270,7 @@ class AI:
 
     def decide(self, frames, kind, cost, holding=False, entry=None):
         text = f"{brief(frames, cost, holding, entry)}\n\n{ENTRY if kind == 'entry' else FREE}"
-        d, model, secs = self.ask([{"role": "system", "content": RULES}, {"role": "user", "content": text}], parse)
+        d, model, secs = self.ask([{"role": "system", "content": RULES}, {"role": "user", "content": text}], parse, score=TRADE_SCORE)
         return {**d, "model": model, "secs": secs}
 
     def explain_chart(self, frames, cost, question=None, history=()):
@@ -279,5 +279,5 @@ class AI:
         for h in list(history)[-6:]:
             if isinstance(h, dict) and h.get("role") in ("user", "assistant"):
                 msgs.append({"role": h["role"], "content": str(h.get("content", ""))[:2000]})
-        text, model, secs = self.ask(msgs + [{"role": "user", "content": question or REPORT}], grace=60)
+        text, model, secs = self.ask(msgs + [{"role": "user", "content": question or REPORT}], grace=SHORT_GRACE)
         return {"text": text[:8000], "model": model, "secs": secs}
