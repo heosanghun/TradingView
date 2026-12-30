@@ -1,16 +1,16 @@
 // 자동매매 패널: 서버(hullbot/server.py)의 엔진 상태를 보여 주고 켜기·끄기·설정·매도·초기화를 보낸다.
 // 판단과 체결은 모두 서버에서 일어난다. 브라우저를 닫아도 매매는 계속된다.
 const $ = (s) => document.querySelector(s);
-const usd = (v, sign = false) => (Number.isFinite(v) ? `${sign && v >= 0 ? '+' : ''}${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—');
-const when = (ms) => new Date(ms).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
+export const usd = (v, sign = false) => (Number.isFinite(v) ? `${sign && v >= 0 ? '+' : ''}${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : '—');
+export const when = (ms) => new Date(ms).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false });
+export const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+export const cls = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 const TREND = { 1: ['상승', 'up'], [-1]: ['하락', 'down'], 0: ['미정', ''] };
 
 export const bot = { state: null };
 let notify = () => {}, toast = () => {}, seenTrades = null, editing = false;
 
-async function call(name, body) {
+export async function call(name, body) {
   const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
   const r = await fetch(`/api/${name}`, opt);
   const data = await r.json();
@@ -23,10 +23,13 @@ function outlook(s) {
   if (!s.view) return '시세를 불러오는 중입니다.';
   const five = s.settings.strategy.startsWith('5m');
   if (five && s.view.m5 === undefined) return '5분봉으로 바꾸는 중입니다.';
+  const rule = s.settings.strategy;
+  if (rule === '5m-ai') return s.qty ? '보유 중입니다. 5분봉마다 AI가 매도할지 정합니다. AI가 답하지 못하면 SAT-SELL에 매도합니다.' : s.realized <= -s.settings.max_loss_usdt ? '누적 손실이 한도에 닿아 새 매수를 멈췄습니다.' : '5분봉마다 AI가 매수할지 정합니다.';
   if (s.qty && five) return '보유 중입니다. 5분봉에 SAT-SELL이 뜨면 매도합니다.';
   if (s.qty) return s.settings.strategy === '1d' ? '보유 중입니다. 일봉에 SAT-SELL이 뜨면 매도합니다.' : s.settings.strategy === '1h' ? '보유 중입니다. 1시간봉에 SAT-SELL이 뜨면 매도합니다.' : '보유 중입니다. 1시간봉에 SAT-SELL이 뜨거나 일봉이 하락으로 바뀌면 매도합니다.';
   if (s.realized <= -s.settings.max_loss_usdt) return '누적 손실이 한도에 닿아 새 매수를 멈췄습니다.';
   if (s.settings.strategy === '5m') return '다음 5분봉 AL-BUY가 뜨면 매수합니다.';
+  if (rule === '5m+ai') return '다음 5분봉 AL-BUY가 뜨고 AI가 찬성하면 매수합니다.';
   if (five) return '다음 5분봉 AL-BUY가 뜨고 보조선 점수가 기준 이상이면 매수합니다.';
   if (s.settings.strategy === '1d') return '다음 일봉 AL-BUY가 뜨면 매수합니다.';
   if (s.settings.strategy === '1h+1d' && s.view.day !== 1) return '일봉이 하락이라 1시간봉 AL-BUY가 떠도 매수하지 않습니다.';
@@ -35,7 +38,7 @@ function outlook(s) {
 
 function setTrend(el, v) { const [t, c] = TREND[v ?? 0]; el.textContent = t; el.className = c; }
 
-const pct = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(3)}%`;
+export const pct = (v) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(3)}%`;
 
 // 지금 봉의 보조선이 매수 점수를 얼마나 올리고 내리는지, 그리고 시험 기간의 실제 성적
 function renderLines(s) {
@@ -80,7 +83,7 @@ function render(s) {
   notify(s);
 }
 
-async function refresh() {
+export async function refresh() {
   try { render(await call('state')); }
   catch { $('#bot-status').textContent = '연결 끊김'; $('#bot-status').className = 'tag off'; $('#btn-trade').dataset.on = false; }
 }

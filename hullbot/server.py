@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from . import config
+from .ai import AiError
 from .bot import Bot, seconds_to_next_check, setup_logging, single_instance
 from .broker import last_price
 from .data import MIN5, http_json
@@ -24,9 +25,9 @@ from .usd import INDEX
 
 log = logging.getLogger("hullbot")
 WEB = config.ROOT / "web"
-PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.ico", "/js/app.js", "/js/bot.js", "/js/data.js", "/js/drawings.js",
+PUBLIC_FILES = {"/", "/index.html", "/styles.css", "/app.ico", "/js/ai.js", "/js/app.js", "/js/bot.js", "/js/data.js", "/js/drawings.js",
                 "/js/indicators.js", "/vendor/lightweight-charts.standalone.production.js"}
-EDITABLE = ("strategy", "order_usdt", "max_loss_usdt")
+EDITABLE = ("strategy", "order_usdt", "max_loss_usdt", "ai_model", "ai_effort")
 
 
 def tail(path, n):
@@ -45,10 +46,13 @@ class Engine:
         self.bot.state.setdefault("enabled", True)
         self.price_of, self.price, self.price_at = price, None, 0.0
         self.lock, self.wake, self.error = threading.RLock(), threading.Event(), ""
+        self.ai_busy = threading.Lock()
 
     def loop(self):
         while True:
             try:
+                if self.bot.state["enabled"]:
+                    self.bot.consult()  # 오래 걸릴 수 있어 잠그지 않는다. 그동안에도 직접 매도할 수 있다
                 with self.lock:
                     self.bot.step(trade=self.bot.state["enabled"])
                 self.error, wait = "", seconds_to_next_check(self.bot.step_ms)
@@ -81,8 +85,44 @@ class Engine:
             "trades": [{"time": r[0], "side": r[1], "qty": float(r[2]), "price": float(r[3]), "usdt": float(r[4]),
                         "pnl": float(r[5]), "why": r[7]} for r in trades],
             "decisions": self._decisions(), "signals": cfg["signals"], "index": self._index_price(),
+            "ai": {**self.bot.ai.status(), "verdicts": self.bot.verdicts[-30:], "score": self._ai_score()},
             "public_url": "".join(tail(self.folder / "state" / "public_url.txt", 1)).strip(),
         }
+
+    def _ai_score(self):
+        """AI가 사자고 한 때와 사지 말자고 한 때의 1시간 뒤 평균 변화"""
+        done = [v for v in self.bot.verdicts if v["after"] is not None and v["action"] and not v["holding"]]
+        out = {}
+        for name, rows in (("yes", [v for v in done if v["action"] == "BUY"]), ("no", [v for v in done if v["action"] != "BUY"])):
+            out[name] = {"n": len(rows), "avg": sum(v["after"] for v in rows) / len(rows) if rows else None}
+        return out
+
+    def ai_command(self, name, body):
+        """AI 메뉴의 요청. 답이 늦을 수 있어 매매 잠금을 잡지 않고, 한 번에 하나만 처리한다."""
+        if not self.ai_busy.acquire(blocking=False):
+            raise ValueError("AI가 다른 답을 만드는 중입니다. 잠시 뒤 다시 시도하세요")
+        try:
+            ai, cfg = self.bot.ai, self.bot.cfg
+            if name == "key":
+                model, secs = ai.connect(body.get("key"))
+                self.command("settings", {"strategy": "5m+ai"})
+                return {"model": model, "secs": secs}
+            if name == "forget":
+                if self.bot.uses_ai:
+                    self.command("settings", {"strategy": "5m+lines"})
+                ai.forget()
+                return {}
+            if name in ("analyze", "chat"):
+                question = str(body.get("question") or "").strip()[:2000] if name == "chat" else None
+                if question == "":
+                    raise ValueError("질문을 입력하세요")
+                history = body.get("history") if isinstance(body.get("history"), list) else []
+                return ai.explain_chart(self.bot.data_5m(cfg["symbol"]), 2 * (cfg["fee_rate"] + cfg["slippage_rate"]), question, history)
+            raise ValueError("알 수 없는 요청입니다")
+        except AiError as e:
+            raise ValueError(str(e)) from None
+        finally:
+            self.ai_busy.release()
 
     def _index_price(self):
         """차트(달러 시세)에 매수가 선을 맞춰 그리기 위한 현재 달러 가격"""
@@ -108,6 +148,8 @@ class Engine:
                 self.wake.set()
             elif name == "settings":
                 changes = {k: body[k] for k in EDITABLE if k in body}
+                if changes.get("strategy") in config.AI_STRATEGIES and not self.bot.ai.key:
+                    raise ValueError("먼저 'AI 매매' 메뉴에서 엔비디아 API 키를 넣어 주세요")
                 self.bot.cfg.update({k: v for k, v in config.save(changes, self.folder / "config.json").items()
                                      if k in EDITABLE})
                 log.info("설정 변경: %s", changes)
@@ -165,6 +207,8 @@ def handler(engine, port):
                 return self.send_index(path)
             if path == "/api/state":
                 return self.reply(200, engine.snapshot())
+            if path == "/api/ai/models":
+                return self.reply(200, engine.bot.ai.models())
             self.send_file(path)
 
         def send_index(self, path):
@@ -187,12 +231,14 @@ def handler(engine, port):
 
         def do_POST(self):
             size = int(self.headers.get("Content-Length") or 0)
-            if not self.allowed() or self.headers.get("Content-Type") != "application/json" or size > 10_000:
+            if not self.allowed() or self.headers.get("Content-Type") != "application/json" or size > 60_000:
                 return self.reply(403, {"error": "허용되지 않은 요청입니다"})
             try:
                 body = json.loads(self.rfile.read(size) or b"{}")
                 if not self.path.startswith("/api/") or not isinstance(body, dict):
                     raise ValueError("잘못된 요청입니다")
+                if self.path.startswith("/api/ai/"):
+                    return self.reply(200, engine.ai_command(self.path.removeprefix("/api/ai/"), body))
                 engine.command(self.path.removeprefix("/api/"), body)
                 self.reply(200, engine.snapshot())
             except ValueError as e:
@@ -217,7 +263,7 @@ def viewer(engine):
                 return self.send_index(path)
             if path == "/api/state":
                 s = engine.snapshot()
-                return self.reply(200, {**s, "readonly": True, "public_url": "", "error": "시세 연결 재시도 중" if s["error"] else ""})
+                return self.reply(200, {**s, "readonly": True, "ai": None, "public_url": "", "error": "시세 연결 재시도 중" if s["error"] else ""})
             if path not in PUBLIC_FILES:
                 return self.reply(404, {"error": "없는 주소입니다"})
             self.send_file(path)

@@ -93,5 +93,16 @@
 ## 테스트
 
 ```powershell
-C:\Project\duckenv\Scripts\python.exe -X utf8 -m unittest tests.test_indicators tests.test_bot tests.test_server tests.test_5m tests.test_share tests.test_usd
+C:\Project\duckenv\Scripts\python.exe -X utf8 -m unittest tests.test_indicators tests.test_bot tests.test_server tests.test_5m tests.test_share tests.test_usd tests.test_ai
 ```
+
+## AI 매매 (엔비디아 무료 체험 API)
+
+오른쪽 위 `AI 매매`에서 [엔비디아 사이트](https://build.nvidia.com/moonshotai/kimi-k3_1-pro)에서 만든 키(`nvapi-`)를 넣으면 켜집니다. 키는 이 PC의 `.env`에만 저장됩니다.
+
+- `5분봉+AI 확인`: AL-BUY가 뜨면 AI가 찬성할 때만 매수합니다. 매도는 AI와 상관없이 SAT-SELL을 따릅니다.
+- `AI 단독`: 5분봉이 마감될 때마다 AI가 매수와 매도를 정합니다. AI가 답하지 못하면 사지 않고, 보유 중이면 SAT-SELL에 팝니다.
+- 기본 모델은 Kimi K3.1 Pro입니다. 답이 늦거나 막히면 다음 순위 모델 두 개까지 차례로 묻습니다.
+- 차트 분석과 질문은 설명만 하고 매매에는 영향을 주지 않습니다.
+- 무료 체험은 [약관](https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf)상 시험·평가용입니다. 그래서 실거래(`live`)에서는 AI 규칙을 막았고, AI가 쓴 글은 외부 보기 전용 주소에 나오지 않습니다. 보낸 내용은 기록되어 엔비디아 제품 개선에 쓰일 수 있습니다.
+- AI가 수익을 낸다는 근거는 아직 없습니다. 판단마다 1시간 뒤 가격 변화를 기록해 메뉴에서 비교할 수 있습니다.

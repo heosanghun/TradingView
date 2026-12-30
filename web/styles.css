@@ -322,8 +322,17 @@ body[data-theme="dark"] .tb-btn.pill.primary { background: #2962ff; color: #fff;
 .switch input:checked + span { background: var(--up); } .switch input:checked + span::after { transform: translateX(16px); }
 .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 
+/* AI 매매 메뉴 */
+#panel-ai a { color: var(--accent); } #panel-ai ol { margin: 10px 0 0; padding-left: 18px; line-height: 1.6; }
+.ai-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+.ai-form input { min-width: 0; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--border-2); border-radius: 4px; height: 30px; padding: 0 8px; }
+.ai-msg { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; margin: 8px 0; }
+.ai-msg.me { background: var(--border); border-radius: 6px; padding: 6px 10px; }
+.ai-msg small { display: block; color: var(--text-2); font-size: 11px; }
+.ai-terms { font-size: 12px; border-top: 1px solid var(--border); padding-top: 12px; }
+
 /* 외부 공개용 보기 전용 화면: 조작 요소를 감춘다(서버도 조작 요청을 받지 않는다) */
-.readonly #panel-bot .switch, .readonly .bot-actions, .readonly #bot-settings { display: none; }
+.readonly #btn-ai, .readonly [data-panel="panel-ai"], .readonly #panel-ai, .readonly #panel-bot .switch, .readonly .bot-actions, .readonly #bot-settings { display: none; }
 .readonly #bot-settings-head::after { content: ' (보기 전용)'; color: var(--text-2); font-weight: 400; }
 
 /* 휴대폰: 차트 아래에 자동매매 패널을 이어서 보여 준다 */
@@ -333,7 +342,7 @@ body[data-theme="dark"] .tb-btn.pill.primary { background: #2962ff; color: #fff;
   .left-toolbar, .right-rail, .quote-row, .main-legend .ohlc, #btn-compare, #btn-replay, #btn-undo, #btn-redo, #btn-templates, #btn-layout, #btn-quick, #btn-fullscreen, #btn-snapshot, #btn-trade, .market-status, .top-toolbar .sep { display: none !important; }
   .chart-region { height: 62vh; height: 62svh; flex: none; }
   .right-panel, .right-panel.collapsed { display: flex; width: 100%; border-left: 0; border-top: 1px solid var(--border); }
-  .right-panel .panel:not(#panel-bot) { display: none; }
+  .right-panel .panel:not(#panel-bot):not(#panel-ai) { display: none; }
   .right-panel #panel-bot { display: block; }
   .bot-body { overflow: visible; }
   .bottom-toolbar { overflow-x: auto; }

@@ -10,8 +10,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from . import learn
+from .ai import AI, KEEP, AiError
 from .broker import BybitBroker, NothingToSell, PaperBroker, Rejected
-from .config import ROOT, api_keys
+from .config import AI_STRATEGIES, ROOT, api_keys
 from .data import DAY, HOUR, MIN5, bybit_klines, closed_only, http_json
 from .strategy import evaluate, plan, signals
 from .usd import INDEX
@@ -53,8 +54,9 @@ def market_data_5m(symbol, source="bybit"):
 
 
 class Bot:
-    def __init__(self, cfg, broker=None, folder=ROOT, data=None, data_5m=None):
+    def __init__(self, cfg, broker=None, folder=ROOT, data=None, data_5m=None, ai=None):
         self.cfg = cfg
+        self.ai = ai or AI(cfg, Path(folder))
         self.data = data or (lambda symbol: market_data(symbol, cfg["signals"]))
         self.data_5m = data_5m or (lambda symbol: market_data_5m(symbol, cfg["signals"]))
         self.state_path = Path(folder) / "state" / f"{cfg['mode']}.json"
@@ -69,13 +71,81 @@ class Bot:
             self.state.update(json.loads(self.state_path.read_text(encoding="utf-8")))
         if self.state["symbol"] != cfg["symbol"]:
             raise ValueError(f"상태 파일은 {self.state['symbol']}용입니다. 포지션을 정리하고 {self.state_path}를 옮긴 뒤 시작하세요")
+        self.verdicts_path = Path(folder) / "state" / f"ai-{cfg['mode']}.json"
+        self.verdicts = json.loads(self.verdicts_path.read_text(encoding="utf-8")) if self.verdicts_path.exists() else []
+        self.asked = None  # 이번 봉에 대한 AI의 답
         self.view = None  # 화면 표시용 최근 판단 상황
         self.broker = broker or (PaperBroker(cfg) if cfg["mode"] == "paper" else BybitBroker(cfg, *api_keys()))
 
     def save(self):
-        tmp = self.state_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.state, indent=2), encoding="utf-8")
-        os.replace(tmp, self.state_path)
+        self._write(self.state_path, self.state)
+
+    @staticmethod
+    def _write(path, data):
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, path)
+
+    @property
+    def uses_ai(self):
+        return self.cfg["strategy"] in AI_STRATEGIES
+
+    def consult(self):
+        """AI 규칙이면 새로 마감된 봉에 대해 AI에게 묻는다. 몇 분 걸릴 수 있어 step과 따로, 잠금 밖에서 부른다."""
+        s, cfg, rule = self.state, self.cfg, self.cfg["strategy"]
+        if not self.uses_ai or s["pending"] or s["last_bar"] is None or s.get("step", HOUR) != self.step_ms:
+            return
+        frames = bars, hourly, daily = self.data_5m(cfg["symbol"])
+        self._grade(bars)
+        newest, holding = bars[-1][0], s["qty"] > 0
+        if newest <= s["last_bar"] or (self.asked and (self.asked["bar"], self.asked["rule"]) == (newest, rule)):
+            return
+        if not holding and s["realized_pnl"] <= -cfg["max_loss_usdt"]:
+            return
+        kind = "entry" if rule == "5m+ai" else "free"
+        if kind == "entry" and plan(bars, signals(bars, cfg["hull_length"], cfg["heikin_ashi"])[1], [0] * len(bars),
+                                    holding, s["last_bar"], False, self.max_age)[0] != "buy":
+            return
+        cost = 2 * (cfg["fee_rate"] + cfg["slippage_rate"])
+        asked = {"bar": newest, "rule": rule, "holding": holding, "action": None, "error": ""}
+        try:
+            asked.update(self.ai.decide(frames, kind, cost, holding, s.get("entry_ref")))
+            log.info("AI 판단 %s (%s, %.0f초, 확신 %d)", asked["action"], asked["model"], asked["secs"], asked["confidence"])
+        except AiError as e:
+            asked["error"] = str(e)
+            log.warning("AI 답 없음: %s", e)
+        self.asked = asked
+        self.verdicts = (self.verdicts + [{**asked, "price": bars[-1][4], "after": None}])[-KEEP:]
+        self._write(self.verdicts_path, self.verdicts)
+
+    def _grade(self, bars):
+        """1시간이 지난 AI 판단에 그 뒤의 실제 가격 변화를 적어 둔다."""
+        at, changed = {b[0]: b[4] for b in bars}, False
+        for v in self.verdicts:
+            if v["after"] is None and v["bar"] + HOUR in at:
+                v["after"], changed = at[v["bar"] + HOUR] / v["price"] - 1, True
+        if changed:
+            self._write(self.verdicts_path, self.verdicts)
+
+    def _with_ai(self, action, why, newest):
+        """표시에 따른 결정을 AI의 답으로 바꾼다. AI가 답하지 못하면 사지 않고, 매도는 SAT-SELL을 따른다."""
+        holding = self.state["qty"] > 0
+        a = self.asked if self.asked and self.asked["bar"] == newest and self.asked["holding"] == holding \
+            and self.asked["rule"] == self.cfg["strategy"] else None
+        answer = a and a["action"]
+        if self.cfg["strategy"] == "5m+ai":
+            if action != "buy":
+                return action, why
+            if not answer:
+                return None, "AL-BUY가 떴지만 AI 답을 받지 못해 매수하지 않음"
+            return ("buy", "AL-BUY, AI 찬성") if answer == "BUY" else (None, "AL-BUY가 떴지만 AI가 반대해 매수하지 않음")
+        if holding and not answer:
+            return ("sell", "SAT-SELL (AI 답 없음)") if action == "sell" else (None, "")
+        if holding and answer == "SELL":
+            return "sell", "AI 매도"
+        if not holding and answer == "BUY":
+            return "buy", "AI 매수"
+        return None, "" if answer or holding else "AI 답을 받지 못해 쉬는 중"
 
     @property
     def step_ms(self):
@@ -146,6 +216,8 @@ class Bot:
             return
         action, why = plan(bars, sig, day, s["qty"] > 0, s["last_bar"],
                            self.cfg["strategy"] == "1h+1d", self.max_age)
+        if self.uses_ai:
+            action, why = self._with_ai(action, why, newest)
         if not action and not s["qty"]:
             why = next((w for t, w in reversed(skipped.items()) if t > s["last_bar"]), why)
         if action == "buy" and s["realized_pnl"] <= -self.cfg["max_loss_usdt"]:
@@ -226,6 +298,7 @@ class Bot:
         if side == "Buy":
             s["qty"], s["cost_usdt"], pnl = fill.qty, fill.usdt, 0.0
             s["paper_cash"] -= fill.usdt
+            s["entry_ref"] = (self.view or {}).get("close")  # 신호 시세 기준 매수가(AI에게 손익률을 알려 줄 때 쓴다)
         else:
             sold = min(1.0, fill.qty / s["qty"])
             pnl = fill.usdt - s["cost_usdt"] * sold
@@ -286,6 +359,7 @@ def run(cfg, once=False):
     log.info("시작: %s, %s, 전략 %s, 1회 매수 %s USDT", MODE_KO[cfg["mode"]], cfg["symbol"], cfg["strategy"], cfg["order_usdt"])
     while True:
         try:
+            bot.consult()
             bot.step()
             if once:
                 return

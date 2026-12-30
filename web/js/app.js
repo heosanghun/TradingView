@@ -8,7 +8,8 @@
 import { INTERVALS, intervalById, EXCHANGES, exchangeOf, parseId, makeId, symbolInfo, DEFAULT_WATCHLIST, loadHistory, probeExchanges } from './data.js';
 import { INDICATORS, indicatorById, defaultParams, TEMPLATES, technicalRating } from './indicators.js';
 import { DrawingLayer } from './drawings.js';
-import { bot, initBot } from './bot.js';
+import { bot, initBot, refresh as refreshBot } from './bot.js';
+import { initAi, renderAi } from './ai.js';
 
 const LC = window.LightweightCharts;
 const $ = (s) => document.querySelector(s);
@@ -848,6 +849,6 @@ document.addEventListener('keydown', (e) => {
   else for (const s of state.indicators) addStudy(s.id, s.params);
   if (!state.volume) setVolume(false);
   refreshQuotes(); setInterval(refreshQuotes, 60000);
-  renderObjects(); initBot({ onUpdate: onBotUpdate, toast });
+  renderObjects(); initAi({ toast, refresh: refreshBot }); initBot({ onUpdate: (s) => { onBotUpdate(s); renderAi(s); }, toast });
   window.reaTV = { state, chart, get mainSeries() { return mainSeries; }, drawing, studies, streams, EXCHANGES, setSymbol, setInterval: setInterval_, setChartType, addStudy, removeStudy, applyTemplate, TEMPLATES, reconcile };
 })();
